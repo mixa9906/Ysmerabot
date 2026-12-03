@@ -11,7 +11,6 @@
   <script src="https://cdn.tailwindcss.com"></script>
 
   <script>
-    // Настраиваем Tailwind CSS для поддержки тёмной темы Telegram и переменных оформления
     tailwind.config = {
       darkMode: 'class',
       theme: {
@@ -56,7 +55,6 @@
       overscroll-behavior-y: none;
     }
 
-    /* Оформление для ночной темы Telegram */
     html.dark body {
       background-color: var(--tg-theme-bg-color, #0f172a);
       color: var(--tg-theme-text-color, #f8fafc);
@@ -509,11 +507,11 @@
 
     const TG = (() => {
       const webApp = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
-      const isTelegram = Boolean(webApp && webApp.initDataUnsafe && (webApp.initDataUnsafe.user || webApp.platform !== 'unknown'));
+      const isTelegram = Boolean(webApp && webApp.initDataUnsafe && (webApp.initDataUnsafe.user || (webApp.platform && webApp.platform !== 'unknown')));
 
       function applyTheme() {
         const root = document.documentElement;
-        const scheme = webApp?.colorScheme || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        const scheme = webApp?.colorScheme || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
         root.classList.toggle('dark', scheme === 'dark');
 
         if (webApp?.themeParams) {
@@ -539,9 +537,13 @@
             console.warn('Telegram WebApp init warning:', err);
           }
         }
-        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
-          if (!webApp?.colorScheme) applyTheme();
-        });
+        if (window.matchMedia) {
+          try {
+            window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+              if (!webApp?.colorScheme) applyTheme();
+            });
+          } catch (_) {}
+        }
       }
 
       function haptic(type = 'selection') {
@@ -798,7 +800,7 @@
     const state = {
       db: loadDatabase(),
       activeTab: 'schedule',
-      moreScreen: 'root', // root | report | cash | ops | stock | stock_ops | settings | services | staff
+      moreScreen: 'root',
       selectedDate: getLocalISODate(),
       selectedStaffId: 'all',
       clientSearch: '',
@@ -1095,7 +1097,6 @@
             </div>
           </div>
 
-          <!-- Фильтр по специалистам -->
           <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
             <button data-staff-filter="all" type="button"
               class="staff-filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold border transition shrink-0 cursor-pointer ${
@@ -1121,7 +1122,6 @@
             }).join('')}
           </div>
 
-          <!-- Сетка расписания по часам -->
           <div class="app-card rounded-2xl overflow-hidden">
             <div class="relative" style="height: ${totalSlots * 56}px;">
               ${slotsHtml}
@@ -1376,7 +1376,6 @@
               </button>
             </div>
 
-            <!-- Режим работы календаря -->
             <form id="work-hours-form" class="app-card rounded-2xl p-4 space-y-3">
               <div class="text-sm font-bold">Режим работы календаря</div>
               <div class="grid grid-cols-2 gap-3">
@@ -1396,7 +1395,6 @@
               </button>
             </form>
 
-            <!-- Валюта -->
             <form id="currency-form" class="app-card rounded-2xl p-4 space-y-3">
               <div class="text-sm font-bold">Валюта цен и финансов</div>
               <div class="flex flex-wrap gap-1.5">
@@ -1426,7 +1424,6 @@
               </button>
             </form>
 
-            <!-- Верхняя шапка -->
             <form id="header-config-form" class="app-card rounded-2xl p-4 space-y-3">
               <div class="text-sm font-bold">Оформление верхней шапки</div>
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -1455,7 +1452,6 @@
               </button>
             </form>
 
-            <!-- Управление базой -->
             <div class="app-card rounded-2xl p-4 space-y-2.5">
               <div class="text-sm font-bold">Управление базой данных</div>
               <div class="flex flex-wrap gap-2">
@@ -2809,10 +2805,26 @@
       }
     }
 
-    TG.init();
-    bindNavigation();
-    bindGlobalModals();
-    render();
+    function bootApp() {
+      try {
+        TG.init();
+        bindNavigation();
+        bindGlobalModals();
+        render();
+      } catch (err) {
+        console.error('Ошибка запуска приложения:', err);
+        const main = document.getElementById('main-content');
+        if (main) {
+          main.innerHTML = `<div class="app-card rounded-2xl p-4 text-xs text-rose-600">Ошибка запуска на устройстве: ${escapeHtml(err.message || err)}</div>`;
+        }
+      }
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', bootApp);
+    } else {
+      bootApp();
+    }
   </script>
 </body>
 </html>
