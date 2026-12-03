@@ -263,7 +263,7 @@
                 Авто
               </button>
             </div>
-            <input type="text" id="booking-duration-hm" required pattern="^([01]\d|2[0-3]):[0-5]\d$" placeholder="01:00"
+            <input type="text" id="booking-duration-hm" required placeholder="01:00"
               class="w-full rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
           </div>
         </div>
@@ -632,6 +632,7 @@
         workHours: createDefaultWorkHours(),
         currency: createDefaultCurrencyConfig(),
         staff: [],
+        categories: [],
         services: [],
         products: [],
         stockOps: [],
@@ -650,6 +651,10 @@
         staff: [
           { id: 'st-1', name: 'Елена Морозова', role: 'Топ-мастер', color: '#2563eb' },
           { id: 'st-2', name: 'Дмитрий Волков', role: 'Специалист', color: '#059669' }
+        ],
+        categories: [
+          { id: 'cat-1', name: 'Базовые процедуры' },
+          { id: 'cat-2', name: 'Комплексы' }
         ],
         services: [
           { id: 'srv-1', category: 'Базовые процедуры', title: 'Консультация и диагностика', duration: 30, price: 600 },
@@ -702,31 +707,37 @@
       const services = Array.isArray(raw.services)
         ? raw.services.map(s => ({
             ...s,
-            category: String(s.category || 'Основное').trim() || 'Основное',
+            category: String(s.category || 'Без категории').trim() || 'Без категории',
             duration: Math.max(5, Number(s.duration) || 30),
             price: Math.max(0, Number(s.price) || 0)
           }))
         : [];
 
-      const products = Array.isArray(raw.products)
-        ? raw.products.map(p => ({
-            ...p,
-            sku: String(p.sku || '').trim(),
-            stock: Math.max(0, Number(p.stock) || 0),
-            price: Math.max(0, Number(p.price) || 0)
-          }))
-        : [];
+      const categorySet = new Set(
+        Array.isArray(raw.categories)
+          ? raw.categories.map(c => (typeof c === 'string' ? c : c?.name || '')).map(n => String(n).trim()).filter(Boolean)
+          : []
+      );
+      services.forEach(s => {
+        if (s.category) categorySet.add(s.category);
+      });
+      const categories = Array.from(categorySet).map((name, idx) => ({
+        id: `cat-${idx + 1}-${name.slice(0, 8)}`,
+        name
+      }));
 
       const bookings = Array.isArray(raw.bookings)
         ? raw.bookings.map(b => {
             const serviceIds = Array.isArray(b.serviceIds)
-              ? b.serviceIds.filter(Boolean)
+              ? b.serviceIds
               : (b.serviceId ? [b.serviceId] : []);
             const productItems = Array.isArray(b.productItems)
-              ? b.productItems.filter(item => item && item.productId && Number(item.qty) > 0).map(item => ({
-                  productId: item.productId,
-                  qty: Math.max(1, Number(item.qty) || 1)
-                }))
+              ? b.productItems
+                  .filter(item => item && item.productId && Number(item.qty) > 0)
+                  .map(item => ({
+                    productId: item.productId,
+                    qty: Math.max(1, Number(item.qty) || 1)
+                  }))
               : [];
             return {
               ...b,
@@ -750,8 +761,9 @@
         workHours: { startHour, endHour },
         currency: { code: currencyCode, symbol: currencySymbol },
         staff: Array.isArray(raw.staff) ? raw.staff : [],
+        categories,
         services,
-        products,
+        products: Array.isArray(raw.products) ? raw.products : [],
         stockOps: Array.isArray(raw.stockOps) ? raw.stockOps : [],
         clients: Array.isArray(raw.clients) ? raw.clients : [],
         bookings,
@@ -832,12 +844,24 @@
     }
 
     function parseDurationHM(hmStr) {
-      const match = String(hmStr || '').trim().match(/^(\d{1,2}):([0-5]\d)$/);
-      if (!match) return null;
-      const hours = Number(match[1]);
-      const mins = Number(match[2]);
-      const total = hours * 60 + mins;
-      return total >= 5 ? total : null;
+      const raw = String(hmStr || '').trim().replace(',', '.');
+      if (!raw) return null;
+
+      const hmMatch = raw.match(/^(\d{1,2})\s*:\s*(\d{1,2})$/);
+      if (hmMatch) {
+        const hours = Number(hmMatch[1]);
+        const mins = Number(hmMatch[2]);
+        if (mins > 59) return null;
+        const total = hours * 60 + mins;
+        return total >= 5 ? total : null;
+      }
+
+      if (/^\d{1,4}$/.test(raw)) {
+        const mins = Number(raw);
+        return mins >= 5 ? mins : null;
+      }
+
+      return null;
     }
 
     function timeToMinutes(hhmm) {
@@ -1446,21 +1470,69 @@
           </section>
         `;
       } else if (scr === 'services') {
+        const availableCategories = Array.from(new Set([
+          ...(state.db.categories || []).map(c => c.name),
+          ...state.db.services.map(s => s.category)
+        ])).filter(Boolean);
+
         main.innerHTML = `
           <section class="space-y-4">
             ${backHeader('Услуги и категории', 'settings')}
 
+            <form id="add-category-form" class="app-card rounded-2xl p-4 space-y-3">
+              <div class="text-sm font-bold">Новая категория</div>
+              <div class="flex flex-col sm:flex-row gap-2">
+                <input type="text" id="cat-name-input" required placeholder="Название категории (например, Массаж или Маникюр)"
+                  class="flex-1 rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
+                <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-tg-button text-tg-buttonText cursor-pointer shrink-0">
+                  Создать категорию
+                </button>
+              </div>
+              ${availableCategories.length > 0 ? `
+                <div class="flex flex-wrap gap-1.5 pt-1">
+                  ${availableCategories.map(catName => `
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs bg-tg-bg border border-black/10 dark:border-white/10">
+                      <span>${escapeHtml(catName)}</span>
+                      <button type="button" data-del-category="${escapeHtml(catName)}" class="del-category-btn text-rose-500 hover:text-rose-700 font-bold cursor-pointer" title="Удалить категорию">×</button>
+                    </span>
+                  `).join('')}
+                </div>
+              ` : ''}
+            </form>
+
             <form id="add-service-form" class="app-card rounded-2xl p-4 space-y-3">
               <div class="text-sm font-bold">Новая услуга</div>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <input type="text" id="srv-category" required placeholder="Категория (например, Массаж)"
-                  class="rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
-                <input type="text" id="srv-title" required placeholder="Название услуги"
-                  class="rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
-                <input type="text" id="srv-duration-hm" required pattern="^([01]\d|2[0-3]):[0-5]\d$" value="01:00" placeholder="Длительность ЧЧ:ММ (01:00)"
-                  class="rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
-                <input type="number" id="srv-price" required min="0" step="1" placeholder="Стоимость"
-                  class="rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
+                <div>
+                  <label class="block text-[11px] text-tg-hint mb-1">Категория услуги</label>
+                  <select id="srv-category-select" class="w-full rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none">
+                    ${availableCategories.length === 0
+                      ? `<option value="__new__">Новая категория...</option>`
+                      : `${availableCategories.map(catName => `<option value="${escapeHtml(catName)}">${escapeHtml(catName)}</option>`).join('')}
+                         <option value="__new__">+ Ввести другую категорию...</option>`
+                    }
+                  </select>
+                </div>
+                <div id="srv-custom-category-wrap" class="${availableCategories.length === 0 ? '' : 'hidden'}">
+                  <label class="block text-[11px] text-tg-hint mb-1">Название категории</label>
+                  <input type="text" id="srv-category" placeholder="Например, Уход за лицом"
+                    class="w-full rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
+                </div>
+                <div>
+                  <label class="block text-[11px] text-tg-hint mb-1">Название услуги</label>
+                  <input type="text" id="srv-title" required placeholder="Название услуги"
+                    class="w-full rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
+                </div>
+                <div>
+                  <label class="block text-[11px] text-tg-hint mb-1">Длительность (ЧЧ:ММ или минуты)</label>
+                  <input type="text" id="srv-duration-hm" required value="01:00" placeholder="01:00"
+                    class="w-full rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
+                </div>
+                <div>
+                  <label class="block text-[11px] text-tg-hint mb-1">Стоимость</label>
+                  <input type="number" id="srv-price" required min="0" step="1" placeholder="Стоимость"
+                    class="w-full rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
+                </div>
               </div>
               <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-tg-button text-tg-buttonText cursor-pointer">
                 Добавить услугу
@@ -1471,13 +1543,20 @@
               ${state.db.services.length === 0
                 ? `<div class="app-card rounded-2xl p-6 text-center text-xs text-tg-hint">Услуг пока нет</div>`
                 : state.db.services.map(s => `
-                  <div class="app-card rounded-2xl p-3.5 flex items-center justify-between gap-3">
-                    <div>
-                      <div class="text-[11px] font-semibold text-blue-600 dark:text-blue-400">${escapeHtml(s.category || 'Основное')}</div>
+                  <div class="app-card rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="space-y-1">
                       <div class="text-sm font-bold">${escapeHtml(s.title)}</div>
                       <div class="text-xs text-tg-hint">${formatDurationHM(s.duration)} • ${formatMoney(s.price)}</div>
+                      <div class="flex items-center gap-2 pt-0.5">
+                        <span class="text-[11px] text-tg-hint">Категория:</span>
+                        <select data-reassign-service="${s.id}" class="reassign-service-select rounded-lg px-2 py-1 text-xs bg-tg-bg border border-black/15 dark:border-white/15 outline-none">
+                          ${(availableCategories.length > 0 ? availableCategories : [s.category || 'Без категории']).map(catName => `
+                            <option value="${escapeHtml(catName)}" ${(s.category || 'Без категории') === catName ? 'selected' : ''}>${escapeHtml(catName)}</option>
+                          `).join('')}
+                        </select>
+                      </div>
                     </div>
-                    <button type="button" data-del-service="${s.id}" class="del-service-btn px-3 py-1.5 rounded-xl text-xs font-semibold text-rose-600 bg-rose-500/10 hover:bg-rose-500/20 cursor-pointer">
+                    <button type="button" data-del-service="${s.id}" class="del-service-btn px-3 py-1.5 rounded-xl text-xs font-semibold text-rose-600 bg-rose-500/10 hover:bg-rose-500/20 cursor-pointer self-start sm:self-center">
                       Удалить
                     </button>
                   </div>
@@ -1766,34 +1845,35 @@
 
       document.querySelectorAll('.cur-preset-btn').forEach(btn => {
         btn.addEventListener('click', () => {
-          document.getElementById('currency-symbol-input').value = btn.dataset.curSym;
-          document.getElementById('currency-code-input').value = btn.dataset.curCode;
+          const symInput = document.getElementById('currency-symbol-input');
+          const codeInput = document.getElementById('currency-code-input');
+          if (symInput) symInput.value = btn.dataset.curSym;
+          if (codeInput) codeInput.value = btn.dataset.curCode;
+          document.querySelectorAll('.cur-preset-btn').forEach(b => {
+            b.className = 'cur-preset-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold border cursor-pointer bg-tg-bg border-black/15 dark:border-white/15';
+          });
+          btn.className = 'cur-preset-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold border cursor-pointer bg-blue-600 text-white border-blue-600';
         });
       });
 
       document.getElementById('currency-form')?.addEventListener('submit', (e) => {
         e.preventDefault();
-        const sym = document.getElementById('currency-symbol-input').value.trim();
-        const code = document.getElementById('currency-code-input').value.trim().toUpperCase();
-        if (!sym) {
-          showToast('Введите символ валюты');
-          return;
-        }
-        state.db.currency = { symbol: sym, code: code || sym };
+        const symbol = document.getElementById('currency-symbol-input').value.trim() || '₴';
+        const code = document.getElementById('currency-code-input').value.trim().toUpperCase() || 'CUR';
+        state.db.currency = { code, symbol };
         saveDatabase(state.db);
         TG.haptic('success');
-        showToast(`Валюта обновлена: ${sym}`);
+        showToast(`Валюта обновлена (${symbol})`);
         renderMoreTab();
       });
 
       document.getElementById('header-config-form')?.addEventListener('submit', (e) => {
         e.preventDefault();
-        state.db.header = {
-          logoText: document.getElementById('cfg-header-logo').value.trim().slice(0, 3) || 'YC',
-          title: document.getElementById('cfg-header-title').value.trim() || 'Ysmera CRM',
-          subtitle: document.getElementById('cfg-header-subtitle').value.trim(),
-          showEnvBadge: document.getElementById('cfg-header-badge').checked
-        };
+        const logoText = document.getElementById('cfg-header-logo').value.trim().slice(0, 3) || 'YC';
+        const title = document.getElementById('cfg-header-title').value.trim() || 'Ysmera CRM';
+        const subtitle = document.getElementById('cfg-header-subtitle').value.trim();
+        const showEnvBadge = Boolean(document.getElementById('cfg-header-badge').checked);
+        state.db.header = { logoText, title, subtitle, showEnvBadge };
         saveDatabase(state.db);
         renderHeaderBrand();
         TG.haptic('success');
@@ -1803,38 +1883,78 @@
       document.getElementById('load-demo-btn')?.addEventListener('click', () => {
         state.db = createDemoDatabase();
         saveDatabase(state.db);
-        renderHeaderBrand();
         TG.haptic('success');
-        showToast('Загружены демо-данные');
-        renderMoreTab();
+        showToast('Демо-данные загружены');
+        render();
       });
 
       document.getElementById('clear-db-btn')?.addEventListener('click', () => {
-        const preservedHeader = { ...state.db.header };
-        const preservedHours = { ...state.db.workHours };
-        const preservedCurrency = { ...state.db.currency };
-        state.db = {
-          ...createEmptyDatabase(),
-          header: preservedHeader,
-          workHours: preservedHours,
-          currency: preservedCurrency
-        };
+        state.db = createEmptyDatabase();
         saveDatabase(state.db);
         TG.haptic('warning');
         showToast('База очищена');
+        render();
+      });
+
+      document.getElementById('add-category-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const catName = document.getElementById('cat-name-input').value.trim();
+        if (!catName) return;
+        state.db.categories = state.db.categories || [];
+        if (!state.db.categories.some(c => c.name.toLowerCase() === catName.toLowerCase())) {
+          state.db.categories.push({ id: `cat-${Date.now()}`, name: catName });
+          saveDatabase(state.db);
+          TG.haptic('success');
+          showToast(`Категория «${catName}» создана`);
+        } else {
+          showToast('Такая категория уже есть');
+        }
         renderMoreTab();
+      });
+
+      document.querySelectorAll('.del-category-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const catName = btn.dataset.delCategory;
+          state.db.categories = (state.db.categories || []).filter(c => c.name !== catName);
+          state.db.services = state.db.services.map(s =>
+            s.category === catName ? { ...s, category: 'Без категории' } : s
+          );
+          saveDatabase(state.db);
+          TG.haptic();
+          showToast(`Категория «${catName}» удалена`);
+          renderMoreTab();
+        });
+      });
+
+      const srvCatSelect = document.getElementById('srv-category-select');
+      const srvCustomWrap = document.getElementById('srv-custom-category-wrap');
+      srvCatSelect?.addEventListener('change', () => {
+        if (srvCustomWrap) {
+          srvCustomWrap.classList.toggle('hidden', srvCatSelect.value !== '__new__');
+        }
       });
 
       document.getElementById('add-service-form')?.addEventListener('submit', (e) => {
         e.preventDefault();
-        const category = document.getElementById('srv-category').value.trim() || 'Основное';
+        const selectedCat = srvCatSelect?.value || '__new__';
+        const customCat = document.getElementById('srv-category')?.value.trim() || '';
+        const category = selectedCat === '__new__'
+          ? (customCat || 'Без категории')
+          : selectedCat;
+
         const title = document.getElementById('srv-title').value.trim();
         const durMins = parseDurationHM(document.getElementById('srv-duration-hm').value);
         const price = Math.max(0, Number(document.getElementById('srv-price').value) || 0);
         if (!title || !durMins) {
-          showToast('Проверьте название и длительность (ЧЧ:ММ)');
+          showToast('Проверьте название и длительность (например, 01:00 или 60)');
           return;
         }
+
+        state.db.categories = state.db.categories || [];
+        if (category && category !== 'Без категории' && !state.db.categories.some(c => c.name === category)) {
+          state.db.categories.push({ id: `cat-${Date.now()}-c`, name: category });
+        }
+
         state.db.services.push({
           id: `srv-${Date.now()}`,
           category,
@@ -1846,6 +1966,19 @@
         TG.haptic('success');
         showToast('Услуга добавлена');
         renderMoreTab();
+      });
+
+      document.querySelectorAll('.reassign-service-select').forEach(sel => {
+        sel.addEventListener('change', () => {
+          const sid = sel.dataset.reassignService;
+          const srv = state.db.services.find(item => item.id === sid);
+          if (srv) {
+            srv.category = sel.value;
+            saveDatabase(state.db);
+            TG.haptic();
+            showToast(`Услуга прикреплена к «${sel.value}»`);
+          }
+        });
       });
 
       document.querySelectorAll('.del-service-btn').forEach(btn => {
@@ -2038,10 +2171,12 @@
       if (!Array.isArray(state.db.services) || state.db.services.length === 0) {
         box.innerHTML = `<div class="text-xs text-tg-hint py-1.5 px-1">Услуг пока нет. Добавьте их в разделе «Ещё → Настройки → Услуги».</div>`;
       } else {
-        // Группируем услуги по категориям: сначала раскрывается категория, а внутри неё — услуги
         const grouped = new Map();
+        (state.db.categories || []).forEach(cat => {
+          if (cat?.name) grouped.set(cat.name, []);
+        });
         state.db.services.forEach(srv => {
-          const catName = String(srv.category || 'Основное').trim() || 'Основное';
+          const catName = String(srv.category || 'Без категории').trim() || 'Без категории';
           if (!grouped.has(catName)) grouped.set(catName, []);
           grouped.get(catName).push(srv);
         });
@@ -2471,7 +2606,6 @@
         const existingIndex = existingId ? state.db.bookings.findIndex(b => b.id === existingId) : -1;
         const prevBooking = existingIndex >= 0 ? state.db.bookings[existingIndex] : null;
 
-        // Корректируем складские остатки при изменении товаров в записи
         const prevMap = {};
         (prevBooking?.productItems || []).forEach(it => {
           prevMap[it.productId] = (prevMap[it.productId] || 0) + Number(it.qty || 0);
