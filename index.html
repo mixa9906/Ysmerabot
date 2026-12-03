@@ -1,0 +1,2592 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AltegioFlow — CRM и календарь записи</title>
+  <!-- Подключение Telegram WebApp SDK -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <!-- Подключение Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Шрифт Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+          },
+          colors: {
+            tg: {
+              bg: 'var(--tg-theme-bg-color, #f4f5f7)',
+              text: 'var(--tg-theme-text-color, #0f172a)',
+              hint: 'var(--tg-theme-hint-color, #64748b)',
+              link: 'var(--tg-theme-link-color, #2481cc)',
+              button: 'var(--tg-theme-button-color, #2481cc)',
+              buttonText: 'var(--tg-theme-button-text-color, #ffffff)',
+              secondaryBg: 'var(--tg-theme-secondary-bg-color, #ffffff)',
+              headerBg: 'var(--tg-theme-header-bg-color, #ffffff)',
+              subtitle: 'var(--tg-theme-subtitle-text-color, #64748b)',
+              destructive: 'var(--tg-theme-destructive-text-color, #dc2626)',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --tg-theme-bg-color: #f4f5f7;
+      --tg-theme-text-color: #0f172a;
+      --tg-theme-hint-color: #64748b;
+      --tg-theme-link-color: #2481cc;
+      --tg-theme-button-color: #2481cc;
+      --tg-theme-button-text-color: #ffffff;
+      --tg-theme-secondary-bg-color: #ffffff;
+      --tg-theme-header-bg-color: #ffffff;
+      --tg-theme-subtitle-text-color: #64748b;
+      --tg-theme-destructive-text-color: #dc2626;
+      --app-border: rgba(15, 23, 42, 0.08);
+      --app-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+      --slot-line: rgba(15, 23, 42, 0.06);
+      --slot-half-line: rgba(15, 23, 42, 0.03);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --tg-theme-bg-color: #0d1218;
+        --tg-theme-text-color: #f1f5f9;
+        --tg-theme-hint-color: #94a3b8;
+        --tg-theme-link-color: #52a9ff;
+        --tg-theme-button-color: #3b82f6;
+        --tg-theme-button-text-color: #ffffff;
+        --tg-theme-secondary-bg-color: #161e28;
+        --tg-theme-header-bg-color: #121821;
+        --tg-theme-subtitle-text-color: #94a3b8;
+        --tg-theme-destructive-text-color: #f87171;
+        --app-border: rgba(255, 255, 255, 0.09);
+        --app-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+        --slot-line: rgba(255, 255, 255, 0.08);
+        --slot-half-line: rgba(255, 255, 255, 0.04);
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--tg-theme-bg-color);
+      color: var(--tg-theme-text-color);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      overscroll-behavior-y: none;
+    }
+
+    .app-card {
+      background-color: var(--tg-theme-secondary-bg-color);
+      border: 1px solid var(--app-border);
+      box-shadow: var(--app-shadow);
+    }
+
+    .app-header {
+      background-color: var(--tg-theme-header-bg-color);
+      border-bottom: 1px solid var(--app-border);
+    }
+
+    .app-nav {
+      background-color: var(--tg-theme-header-bg-color);
+      border-top: 1px solid var(--app-border);
+      padding-bottom: max(0.45rem, env(safe-area-inset-bottom));
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Сетка расписания: 1 минута = 1.65px (60 мин = 99px, 30 мин = 49.5px) */
+    .timeline-canvas {
+      position: relative;
+      background-image:
+        repeating-linear-gradient(
+          to bottom,
+          var(--slot-line) 0px,
+          var(--slot-line) 1px,
+          transparent 1px,
+          transparent 49.5px,
+          var(--slot-half-line) 49.5px,
+          var(--slot-half-line) 50.5px,
+          transparent 50.5px,
+          transparent 99px
+        );
+    }
+
+    @keyframes slideUpModal {
+      from {
+        transform: translateY(100%);
+        opacity: 0.7;
+      }
+      to {
+        transform: translateY(0);
+        opacity: 1;
+      }
+    }
+
+    @keyframes fadeOverlay {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    .modal-sheet {
+      animation: slideUpModal 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .modal-backdrop {
+      animation: fadeOverlay 0.16s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen w-full overflow-x-hidden">
+  <div id="app" class="w-full max-w-4xl mx-auto min-h-screen flex flex-col relative pb-24">
+
+    <!-- Шапка приложения -->
+    <header class="app-header sticky top-0 z-30 px-3.5 sm:px-5 py-2.5 flex items-center justify-between gap-2.5 backdrop-blur-md bg-opacity-95">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-2xl flex items-center justify-center font-bold text-sm shrink-0 shadow-sm"
+             style="background-color: var(--tg-theme-button-color); color: var(--tg-theme-button-text-color);">
+          AF
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm sm:text-base font-bold tracking-tight truncate">AltegioFlow CRM</h1>
+            <span id="env-pill" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-tg-bg text-tg-hint border border-black/5 dark:border-white/10 shrink-0">
+              Web
+            </span>
+          </div>
+          <p id="manager-subtitle" class="text-[11px] text-tg-subtitle truncate">
+            Журнал записей, клиенты и выручка
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button id="top-new-booking-btn" type="button"
+                class="h-9 px-3 rounded-xl text-xs font-semibold flex items-center gap-1 active:scale-95 transition-transform shadow-sm"
+                style="background-color: var(--tg-theme-button-color); color: var(--tg-theme-button-text-color);">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+          </svg>
+          <span>Запись</span>
+        </button>
+
+        <button id="open-data-drawer-btn" type="button" aria-label="Данные и настройки"
+                class="w-9 h-9 rounded-xl app-card flex items-center justify-center text-tg-text active:scale-95 transition-transform">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.75a.75.75 0 110-1.5.75.75 0 010 1.5zM12 12.75a.75.75 0 110-1.5.75.75 0 010 1.5zM12 18.75a.75.75 0 110-1.5.75.75 0 010 1.5z" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Контейнер тост-уведомлений -->
+    <div id="toast-box" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md pointer-events-none flex flex-col gap-2"></div>
+
+    <!-- Динамический контент вкладок -->
+    <main id="view-container" class="flex-1 px-3.5 sm:px-5 pt-3.5 space-y-3.5"></main>
+
+    <!-- Нижняя панель навигации по 4 разделам -->
+    <nav class="app-nav fixed bottom-0 left-0 right-0 z-30">
+      <div class="max-w-4xl mx-auto grid grid-cols-4 gap-1 px-2 pt-1.5">
+        <button data-nav="calendar" type="button"
+                class="nav-btn flex flex-col items-center justify-center py-1.5 px-1 rounded-2xl transition-colors">
+          <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" />
+          </svg>
+          <span class="text-[10px] sm:text-[11px] font-semibold">Календарь</span>
+        </button>
+
+        <button data-nav="clients" type="button"
+                class="nav-btn flex flex-col items-center justify-center py-1.5 px-1 rounded-2xl transition-colors">
+          <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z" />
+          </svg>
+          <span class="text-[10px] sm:text-[11px] font-semibold">Клиенты</span>
+        </button>
+
+        <button data-nav="catalog" type="button"
+                class="nav-btn flex flex-col items-center justify-center py-1.5 px-1 rounded-2xl transition-colors">
+          <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 6h.008v.008H6V6z" />
+          </svg>
+          <span class="text-[10px] sm:text-[11px] font-semibold">Услуги</span>
+        </button>
+
+        <button data-nav="analytics" type="button"
+                class="nav-btn flex flex-col items-center justify-center py-1.5 px-1 rounded-2xl transition-colors">
+          <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+          </svg>
+          <span class="text-[10px] sm:text-[11px] font-semibold">Финансы</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- МОДАЛЬНОЕ ОКНО: СОЗДАНИЕ / РЕДАКТИРОВАНИЕ ЗАПИСИ (С БЫСТРЫМ СОЗДАНИЕМ КЛИЕНТА) -->
+    <div id="booking-modal" class="fixed inset-0 z-40 hidden">
+      <div id="booking-backdrop" class="fixed inset-0 bg-black/50 backdrop-blur-[2px] modal-backdrop"></div>
+      <div class="fixed inset-x-0 bottom-0 sm:inset-0 sm:flex sm:items-center sm:justify-center z-10 pointer-events-none">
+        <div class="app-card w-full sm:max-w-xl rounded-t-3xl sm:rounded-3xl p-4 sm:p-5 pointer-events-auto modal-sheet max-h-[92vh] overflow-y-auto">
+          <div class="w-10 h-1 rounded-full bg-black/15 dark:bg-white/20 mx-auto mb-3 sm:hidden"></div>
+          <div class="flex items-center justify-between mb-3.5">
+            <h2 id="booking-modal-title" class="text-base sm:text-lg font-bold">Новая запись клиента</h2>
+            <button id="close-booking-modal" type="button" class="p-1.5 rounded-xl text-tg-hint hover:bg-black/5 dark:hover:bg-white/5">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+
+          <form id="booking-form" class="space-y-3">
+            <input type="hidden" id="booking-edit-id" />
+
+            <!-- Блок выбора клиента + кнопка быстрого создания нового клиента -->
+            <div class="p-3 rounded-2xl bg-tg-bg space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <label class="text-xs font-semibold text-tg-subtitle">Клиент *</label>
+                <button id="toggle-inline-client-btn" type="button"
+                        class="text-xs font-semibold flex items-center gap-1"
+                        style="color: var(--tg-theme-link-color);">
+                  <span>+ Новый клиент</span>
+                </button>
+              </div>
+
+              <select id="booking-client-select"
+                      class="w-full px-3 py-2.5 rounded-xl app-card text-sm font-medium focus:outline-none">
+                <!-- Заполняется динамически -->
+              </select>
+
+              <!-- Быстрое создание нового клиента прямо в форме записи -->
+              <div id="inline-new-client-box" class="hidden pt-2 border-t border-black/10 dark:border-white/10 space-y-2">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <input id="inline-client-name" type="text" placeholder="Имя и фамилия клиента"
+                         class="w-full px-3 py-2 rounded-xl app-card text-xs focus:outline-none" />
+                  <input id="inline-client-phone" type="tel" placeholder="Телефон (+7 ... или +380 ...)"
+                         class="w-full px-3 py-2 rounded-xl app-card text-xs focus:outline-none" />
+                </div>
+                <input id="inline-client-tg" type="text" placeholder="Telegram (@username, необязательно)"
+                       class="w-full px-3 py-2 rounded-xl app-card text-xs focus:outline-none" />
+              </div>
+            </div>
+
+            <!-- Услуга и специалист -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-1">
+                  <label class="block text-xs font-semibold text-tg-subtitle">Услуги (можно выбрать несколько) *</label>
+                  <span id="booking-selected-count" class="text-[11px] font-bold text-tg-link">Выбрано: 0</span>
+                </div>
+                <input id="booking-services-search" type="search" placeholder="Поиск услуги по названию или категории..."
+                       class="w-full px-3 py-2 rounded-xl bg-tg-bg text-xs border border-black/10 dark:border-white/10 focus:outline-none mb-2" />
+                <div id="booking-services-checklist"
+                     class="max-h-44 overflow-y-auto space-y-1.5 p-2 rounded-2xl bg-tg-bg border border-black/10 dark:border-white/10">
+                  <!-- Чекбоксы услуг заполняются динамически -->
+                </div>
+              </div>
+
+              <div class="space-y-2.5">
+                <div>
+                  <label class="block text-xs font-semibold text-tg-subtitle mb-1">Специалист / Мастер *</label>
+                  <select id="booking-staff-select" required
+                          class="w-full px-3 py-2.5 rounded-xl bg-tg-bg text-sm font-medium border border-black/10 dark:border-white/10 focus:outline-none">
+                    <!-- Заполняется мастерами -->
+                  </select>
+                </div>
+
+                <div class="p-3 rounded-2xl bg-tg-bg border border-black/10 dark:border-white/10 space-y-1">
+                  <div class="text-[11px] text-tg-hint">Суммарно по выбранным услугам</div>
+                  <div id="booking-summary-duration" class="text-xs font-bold">Длительность: 01:00 (60 мин)</div>
+                  <div id="booking-summary-price" class="text-xs font-bold text-emerald-600 dark:text-emerald-400">Сумма услуг: 0 ₽</div>
+                  <div id="booking-selected-titles" class="text-[11px] text-tg-subtitle line-clamp-2 pt-0.5"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Дата, время начала, длительность и стоимость -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div>
+                <label class="block text-xs font-semibold text-tg-subtitle mb-1">Дата *</label>
+                <input id="booking-date" type="date" required
+                       class="w-full px-2.5 py-2 rounded-xl bg-tg-bg text-xs font-medium border border-black/10 dark:border-white/10 focus:outline-none" />
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-tg-subtitle mb-1">Время *</label>
+                <select id="booking-time" required
+                        class="w-full px-2.5 py-2 rounded-xl bg-tg-bg text-xs font-medium border border-black/10 dark:border-white/10 focus:outline-none">
+                  <!-- Слоты 09:00 - 20:30 с шагом 30 мин -->
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-tg-subtitle mb-1">Минут (итого)</label>
+                <input id="booking-duration" type="number" min="1" max="720" step="1" required
+                       class="w-full px-2.5 py-2 rounded-xl bg-tg-bg text-xs font-semibold border border-black/10 dark:border-white/10 focus:outline-none" />
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-tg-subtitle mb-1">Итого цена (₽)</label>
+                <input id="booking-price" type="number" min="0" step="10" required
+                       class="w-full px-2.5 py-2 rounded-xl bg-tg-bg text-xs font-semibold border border-black/10 dark:border-white/10 focus:outline-none" />
+              </div>
+            </div>
+
+            <!-- Статус записи -->
+            <div>
+              <label class="block text-xs font-semibold text-tg-subtitle mb-1">Статус визита</label>
+              <div id="booking-status-pills" class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                <button type="button" data-status-val="confirmed" class="b-status-btn py-2 px-2.5 rounded-xl text-xs font-semibold border transition-all">Подтверждена</button>
+                <button type="button" data-status-val="pending" class="b-status-btn py-2 px-2.5 rounded-xl text-xs font-semibold border transition-all">Ожидает</button>
+                <button type="button" data-status-val="completed" class="b-status-btn py-2 px-2.5 rounded-xl text-xs font-semibold border transition-all">Завершена</button>
+                <button type="button" data-status-val="cancelled" class="b-status-btn py-2 px-2.5 rounded-xl text-xs font-semibold border transition-all">Отменена</button>
+              </div>
+              <input type="hidden" id="booking-status" value="confirmed" />
+            </div>
+
+            <!-- Комментарий к записи -->
+            <div>
+              <label class="block text-xs font-semibold text-tg-subtitle mb-1">Комментарий к записи</label>
+              <textarea id="booking-comment" rows="2" placeholder="Пожелания клиента, детали процедуры, кабинет..."
+                        class="w-full px-3 py-2 rounded-xl bg-tg-bg text-xs border border-black/10 dark:border-white/10 focus:outline-none resize-none"></textarea>
+            </div>
+
+            <!-- Предупреждение о пересечении слотов -->
+            <div id="booking-conflict-alert" class="hidden px-3 py-2 rounded-xl text-xs font-medium bg-amber-500/15 text-amber-700 dark:text-amber-300">
+              Внимание: у выбранного мастера на это время уже есть активная запись. Вы можете перенести время или сохранить как есть.
+            </div>
+
+            <!-- Кнопки действий -->
+            <div class="flex items-center justify-between pt-2 gap-2">
+              <button id="delete-booking-btn" type="button"
+                      class="hidden px-3.5 py-2.5 rounded-xl text-xs font-semibold active:scale-95 transition-transform"
+                      style="color: var(--tg-theme-destructive-text-color); background-color: rgba(220, 38, 38, 0.1);">
+                Удалить
+              </button>
+
+              <div class="flex items-center gap-2 ml-auto">
+                <button id="cancel-booking-btn" type="button"
+                        class="px-4 py-2.5 rounded-xl text-xs font-semibold bg-tg-bg active:scale-95 transition-transform">
+                  Отмена
+                </button>
+                <button type="submit"
+                        class="px-5 py-2.5 rounded-xl text-xs font-semibold active:scale-95 transition-transform shadow-sm"
+                        style="background-color: var(--tg-theme-button-color); color: var(--tg-theme-button-text-color);">
+                  Сохранить запись
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- МОДАЛЬНОЕ ОКНО: СОЗДАНИЕ / РЕДАКТИРОВАНИЕ КЛИЕНТА -->
+    <div id="client-modal" class="fixed inset-0 z-40 hidden">
+      <div id="client-backdrop" class="fixed inset-0 bg-black/50 backdrop-blur-[2px] modal-backdrop"></div>
+      <div class="fixed inset-x-0 bottom-0 sm:inset-0 sm:flex sm:items-center sm:justify-center z-10 pointer-events-none">
+        <div class="app-card w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 pointer-events-auto modal-sheet space-y-3.5">
+          <div class="w-10 h-1 rounded-full bg-black/15 dark:bg-white/20 mx-auto mb-2 sm:hidden"></div>
+          <div class="flex items-center justify-between">
+            <h3 id="client-modal-title" class="text-base font-bold">Новый клиент</h3>
+            <button id="close-client-modal" type="button" class="p-1.5 rounded-xl text-tg-hint">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+
+          <form id="client-form" class="space-y-3">
+            <input type="hidden" id="client-edit-id" />
+            <div>
+              <label class="block text-xs font-semibold text-tg-subtitle mb-1">Имя клиента *</label>
+              <input id="client-name" type="text" required placeholder="Мария Соколова"
+                     class="w-full px-3.5 py-2.5 rounded-xl bg-tg-bg text-sm border border-black/10 dark:border-white/10 focus:outline-none" />
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-xs font-semibold text-tg-subtitle mb-1">Телефон *</label>
+                <input id="client-phone" type="tel" required placeholder="+7 999 412-88-10"
+                       class="w-full px-3.5 py-2.5 rounded-xl bg-tg-bg text-sm border border-black/10 dark:border-white/10 focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-tg-subtitle mb-1">Telegram</label>
+                <input id="client-tg" type="text" placeholder="@masha_sokolova"
+                       class="w-full px-3.5 py-2.5 rounded-xl bg-tg-bg text-sm border border-black/10 dark:border-white/10 focus:outline-none" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-tg-subtitle mb-1">Заметки о клиенте</label>
+              <textarea id="client-notes" rows="2" placeholder="Предпочтения, аллергии, любимый мастер..."
+                        class="w-full px-3.5 py-2.5 rounded-xl bg-tg-bg text-xs border border-black/10 dark:border-white/10 focus:outline-none resize-none"></textarea>
+            </div>
+            <div class="flex items-center justify-end gap-2 pt-1">
+              <button id="cancel-client-btn" type="button" class="px-4 py-2.5 rounded-xl text-xs font-semibold bg-tg-bg">Отмена</button>
+              <button type="submit" class="px-5 py-2.5 rounded-xl text-xs font-semibold shadow-sm"
+                      style="background-color: var(--tg-theme-button-color); color: var(--tg-theme-button-text-color);">
+                Сохранить
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- МОДАЛЬНОЕ ОКНО: УПРАВЛЕНИЕ ДАННЫМИ (ЭКСПОРТ / ИМПОРТ / СБРОС) -->
+    <div id="data-modal" class="fixed inset-0 z-40 hidden">
+      <div id="data-backdrop" class="fixed inset-0 bg-black/50 backdrop-blur-[2px] modal-backdrop"></div>
+      <div class="fixed inset-x-0 bottom-0 sm:inset-0 sm:flex sm:items-center sm:justify-center z-10 pointer-events-none">
+        <div class="app-card w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 pointer-events-auto modal-sheet space-y-3">
+          <div class="w-10 h-1 rounded-full bg-black/15 dark:bg-white/20 mx-auto mb-2 sm:hidden"></div>
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-bold">Резервная копия и настройки</h3>
+            <button id="close-data-modal" type="button" class="p-1.5 rounded-xl text-tg-hint">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+          <p class="text-xs text-tg-subtitle leading-relaxed">
+            Записи, клиенты, услуги и специалисты хранятся в <code>localStorage</code>. Вы можете выгрузить JSON, импортировать базу или вернуть демо-данные.
+          </p>
+
+          <button id="export-data-btn" type="button"
+                  class="w-full p-3.5 rounded-2xl bg-tg-bg text-left flex items-center justify-between active:scale-[0.99] transition-transform">
+            <div>
+              <div class="text-sm font-semibold">Экспорт базы в JSON</div>
+              <div class="text-xs text-tg-subtitle">Скачать файл резервной копии</div>
+            </div>
+            <svg class="w-5 h-5 text-tg-link" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+            </svg>
+          </button>
+
+          <label class="w-full p-3.5 rounded-2xl bg-tg-bg text-left flex items-center justify-between active:scale-[0.99] transition-transform cursor-pointer">
+            <div>
+              <div class="text-sm font-semibold">Импорт базы из JSON</div>
+              <div class="text-xs text-tg-subtitle">Загрузить сохраненный JSON-файл</div>
+            </div>
+            <svg class="w-5 h-5 text-tg-link" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+            </svg>
+            <input id="import-data-file" type="file" accept="application/json,.json" class="hidden" />
+          </label>
+
+          <button id="reset-demo-data-btn" type="button"
+                  class="w-full p-3.5 rounded-2xl text-left flex items-center justify-between active:scale-[0.99] transition-transform"
+                  style="background-color: rgba(220, 38, 38, 0.09);">
+            <div>
+              <div class="text-sm font-semibold" style="color: var(--tg-theme-destructive-text-color);">Сбросить демо-данные</div>
+              <div class="text-xs text-tg-subtitle">Восстановить исходные записи, клиентов и услуги</div>
+            </div>
+            <svg class="w-5 h-5" style="color: var(--tg-theme-destructive-text-color);" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * AltegioFlow — Telegram Mini App CRM для записи клиентов и управления расписанием.
+     * Все данные хранятся в localStorage под ключом ALTEGIO_FLOW_CRM_V1.
+     */
+
+    const STORAGE_KEY = 'altegio_flow_crm_v1';
+    const START_HOUR = 9; // Начало сетки: 09:00
+    const END_HOUR = 21;  // Конец сетки: 21:00
+    const PX_PER_MINUTE = 1.65; // Масштаб шкалы времени
+
+    // --- 1. TELEGRAM WEBAPP SDK BRIDGE ---
+    const TG = (() => {
+      const webApp = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+      const inTelegram = Boolean(webApp && webApp.initData && webApp.initData.length > 0);
+
+      function init() {
+        if (!webApp) return;
+        try {
+          webApp.ready();
+          if (typeof webApp.expand === 'function') webApp.expand();
+          syncTheme();
+          if (typeof webApp.onEvent === 'function') {
+            webApp.onEvent('themeChanged', syncTheme);
+          }
+        } catch (err) {
+          console.warn('TG init fallback:', err);
+        }
+      }
+
+      function syncTheme() {
+        if (!webApp || !webApp.themeParams) return;
+        const root = document.documentElement;
+        const tp = webApp.themeParams;
+        const pairs = {
+          '--tg-theme-bg-color': tp.bg_color,
+          '--tg-theme-text-color': tp.text_color,
+          '--tg-theme-hint-color': tp.hint_color,
+          '--tg-theme-link-color': tp.link_color,
+          '--tg-theme-button-color': tp.button_color,
+          '--tg-theme-button-text-color': tp.button_text_color,
+          '--tg-theme-secondary-bg-color': tp.secondary_bg_color,
+          '--tg-theme-header-bg-color': tp.header_bg_color,
+          '--tg-theme-subtitle-text-color': tp.subtitle_text_color,
+          '--tg-theme-destructive-text-color': tp.destructive_text_color,
+        };
+        Object.entries(pairs).forEach(([k, v]) => {
+          if (v) root.style.setProperty(k, v);
+        });
+      }
+
+      function getUser() {
+        try {
+          const u = webApp && webApp.initDataUnsafe ? webApp.initDataUnsafe.user : null;
+          if (u) {
+            return {
+              inTelegram,
+              label: [u.first_name, u.last_name].filter(Boolean).join(' ') || u.username || 'Администратор'
+            };
+          }
+        } catch (_) {}
+        return { inTelegram: false, label: 'Режим браузера • Автосохранение' };
+      }
+
+      function impact(style = 'light') {
+        try {
+          webApp?.HapticFeedback?.impactOccurred?.(style);
+        } catch (_) {}
+      }
+
+      function notify(type = 'success') {
+        try {
+          webApp?.HapticFeedback?.notificationOccurred?.(type);
+        } catch (_) {}
+      }
+
+      function selection() {
+        try {
+          webApp?.HapticFeedback?.selectionChanged?.();
+        } catch (_) {}
+      }
+
+      function setMainButton(text, onClick, visible = true) {
+        if (!webApp || !webApp.MainButton) return;
+        try {
+          if (webApp.__afMainHandler) {
+            webApp.MainButton.offClick(webApp.__afMainHandler);
+            webApp.__afMainHandler = null;
+          }
+          if (visible && text) {
+            webApp.MainButton.setText(text);
+            if (typeof onClick === 'function') {
+              webApp.__afMainHandler = onClick;
+              webApp.MainButton.onClick(onClick);
+            }
+            webApp.MainButton.show();
+          } else {
+            webApp.MainButton.hide();
+          }
+        } catch (_) {}
+      }
+
+      function setBackButton(visible, onClick) {
+        if (!webApp || !webApp.BackButton) return;
+        try {
+          if (webApp.__afBackHandler) {
+            webApp.BackButton.offClick(webApp.__afBackHandler);
+            webApp.__afBackHandler = null;
+          }
+          if (visible) {
+            if (typeof onClick === 'function') {
+              webApp.__afBackHandler = onClick;
+              webApp.BackButton.onClick(onClick);
+            }
+            webApp.BackButton.show();
+          } else {
+            webApp.BackButton.hide();
+          }
+        } catch (_) {}
+      }
+
+      return { init, getUser, impact, notify, selection, setMainButton, setBackButton };
+    })();
+
+    // --- 2. ДАТЫ И ФОРМАТИРОВАНИЕ ---
+    function toLocalISO(offsetDays = 0) {
+      const d = new Date();
+      d.setDate(d.getDate() + offsetDays);
+      const tzOffset = d.getTimezoneOffset() * 60000;
+      return new Date(d.getTime() - tzOffset).toISOString().slice(0, 10);
+    }
+
+    function shiftISO(isoDate, deltaDays) {
+      const [y, m, day] = isoDate.split('-').map(Number);
+      const d = new Date(y, (m || 1) - 1, (day || 1) + deltaDays);
+      const tzOffset = d.getTimezoneOffset() * 60000;
+      return new Date(d.getTime() - tzOffset).toISOString().slice(0, 10);
+    }
+
+    function formatHumanDate(isoDate) {
+      const today = toLocalISO(0);
+      const tomorrow = toLocalISO(1);
+      const yesterday = toLocalISO(-1);
+      const [y, m, d] = isoDate.split('-').map(Number);
+      const dateObj = new Date(y, (m || 1) - 1, d || 1);
+      const formatted = dateObj.toLocaleDateString('ru-RU', {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'long'
+      });
+      if (isoDate === today) return `Сегодня, ${formatted}`;
+      if (isoDate === tomorrow) return `Завтра, ${formatted}`;
+      if (isoDate === yesterday) return `Вчера, ${formatted}`;
+      return formatted.charAt(0).toUpperCase() + formatted.slice(1);
+    }
+
+    function formatMoney(val) {
+      return new Intl.NumberFormat('ru-RU', {
+        style: 'currency',
+        currency: 'RUB',
+        maximumFractionDigits: 0
+      }).format(Number(val) || 0);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function timeToMinutes(hhmm) {
+      const [h, m] = String(hhmm || '09:00').split(':').map(Number);
+      return (h || 0) * 60 + (m || 0);
+    }
+
+    function minutesToTime(totalMins) {
+      const h = Math.floor(totalMins / 60);
+      const m = totalMins % 60;
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    }
+
+    function minutesToHHMM(totalMins) {
+      const safe = Math.max(0, Math.round(Number(totalMins) || 0));
+      const h = Math.floor(safe / 60);
+      const m = safe % 60;
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    }
+
+    function hhmmToMinutes(hhmmStr) {
+      const match = String(hhmmStr || '').trim().match(/^(\d{1,2})\s*:\s*([0-5]?\d)$/);
+      if (!match) return null;
+      const hours = Number(match[1]);
+      const mins = Number(match[2]);
+      if (Number.isNaN(hours) || Number.isNaN(mins) || hours < 0 || hours > 23 || mins < 0 || mins > 59) {
+        return null;
+      }
+      const total = hours * 60 + mins;
+      return total > 0 ? total : null;
+    }
+
+    function formatDurationLabel(minutes) {
+      const mins = Math.max(1, Math.round(Number(minutes) || 0));
+      return `${minutesToHHMM(mins)} (${mins} мин)`;
+    }
+
+    function getBookingServiceIds(booking) {
+      if (!booking) return [];
+      if (Array.isArray(booking.serviceIds) && booking.serviceIds.length > 0) {
+        return booking.serviceIds.filter(Boolean);
+      }
+      return booking.serviceId ? [booking.serviceId] : [];
+    }
+
+    function getBookingServicesSummary(booking, servicesById) {
+      const ids = getBookingServiceIds(booking);
+      const titles = ids.map(id => servicesById[id]?.title).filter(Boolean);
+      if (titles.length > 0) {
+        return titles.join(' + ');
+      }
+      return booking?.serviceTitle || 'Услуга';
+    }
+
+    function showToast(text, kind = 'info') {
+      const box = document.getElementById('toast-box');
+      if (!box) return;
+      const el = document.createElement('div');
+      const colors = {
+        success: '#059669',
+        error: '#dc2626',
+        info: 'var(--tg-theme-button-color)'
+      };
+      el.className = 'px-4 py-2.5 rounded-2xl text-xs font-semibold text-white shadow-lg modal-backdrop';
+      el.style.backgroundColor = colors[kind] || colors.info;
+      el.textContent = text;
+      box.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.2s ease';
+        setTimeout(() => el.remove(), 220);
+      }, 2300);
+    }
+
+    // --- 3. ДЕМО-ДАННЫЕ И LOCALSTORAGE ---
+    const BOOKING_STATUSES = {
+      confirmed: {
+        label: 'Подтверждена',
+        badgeBg: 'rgba(16, 185, 129, 0.16)',
+        badgeColor: '#059669',
+        borderColor: '#10b981'
+      },
+      pending: {
+        label: 'Ожидает',
+        badgeBg: 'rgba(245, 158, 11, 0.18)',
+        badgeColor: '#d97706',
+        borderColor: '#f59e0b'
+      },
+      completed: {
+        label: 'Завершена',
+        badgeBg: 'rgba(59, 130, 246, 0.16)',
+        badgeColor: '#2563eb',
+        borderColor: '#3b82f6'
+      },
+      cancelled: {
+        label: 'Отменена',
+        badgeBg: 'rgba(239, 68, 68, 0.14)',
+        badgeColor: '#dc2626',
+        borderColor: '#ef4444'
+      }
+    };
+
+    const STAFF_COLORS = ['#2563eb', '#0d9488', '#9333ea', '#e11d48', '#ea580c'];
+
+    function createDemoDatabase() {
+      const today = toLocalISO(0);
+      const tomorrow = toLocalISO(1);
+      const yesterday = toLocalISO(-1);
+
+      return {
+        staff: [
+          { id: 'st-1', name: 'Анна Соколова', role: 'Топ-стилист • Окрашивание и уход', color: '#8b5cf6' },
+          { id: 'st-2', name: 'Михаил Орлов', role: 'Барбер • Мужские стрижки и борода', color: '#06b6d4' },
+          { id: 'st-3', name: 'Дарья Белова', role: 'Косметолог-эстетист • Массажи и пилинги', color: '#d946ef' }
+        ],
+        services: [
+          { id: 'srv-1', title: 'Сложное окрашивание и тонирование', category: 'Волосы', duration: 120, price: 6800 },
+          { id: 'srv-2', title: 'Уходовый ритуал + укладка брашингом', category: 'Волосы', duration: 45, price: 3200 },
+          { id: 'srv-3', title: 'Мужская стрижка + оформление бороды', category: 'Барберинг', duration: 50, price: 2400 },
+          { id: 'srv-4', title: 'Глубокий уход и массаж лица', category: 'Косметология', duration: 60, price: 4100 },
+          { id: 'srv-5', title: 'Экспресс-чистка лица + криотерапия', category: 'Косметология', duration: 25, price: 2900 }
+        ],
+        clients: [
+          {
+            id: 'cl-1',
+            name: 'Екатерина Морозова',
+            phone: '+7 916 540-22-18',
+            tg: '@emorozova',
+            notes: 'Предпочитает теплые оттенки, любит кофе без сахара.'
+          },
+          {
+            id: 'cl-2',
+            name: 'Артём Волков',
+            phone: '+7 926 811-09-44',
+            tg: '@volkov_art',
+            notes: 'Записывается каждые 3 недели по утрам.'
+          },
+          {
+            id: 'cl-3',
+            name: 'Ольга Киселева',
+            phone: '+7 903 294-77-12',
+            tg: '@okiseleva',
+            notes: 'Чувствительная кожа, без агрессивных скрабов.'
+          },
+          {
+            id: 'cl-4',
+            name: 'Денис Громов',
+            phone: '+7 985 603-15-90',
+            tg: '@dgromov',
+            notes: 'Часто просит напомнить за 2 часа до визита.'
+          }
+        ],
+        bookings: [
+          {
+            id: 'bk-1',
+            date: today,
+            time: '10:00',
+            duration: 165,
+            price: 10000,
+            status: 'confirmed',
+            clientId: 'cl-1',
+            serviceIds: ['srv-1', 'srv-2'],
+            serviceId: 'srv-1',
+            staffId: 'st-1',
+            comment: 'Сложное окрашивание + уходовый ритуал (02:45).'
+          },
+          {
+            id: 'bk-2',
+            date: today,
+            time: '11:30',
+            duration: 50,
+            price: 2400,
+            status: 'completed',
+            clientId: 'cl-2',
+            serviceIds: ['srv-3'],
+            serviceId: 'srv-3',
+            staffId: 'st-2',
+            comment: 'Фейд от 0.5 мм (00:50).'
+          },
+          {
+            id: 'bk-2',
+            date: today,
+            time: '11:30',
+            duration: 60,
+            price: 2400,
+            status: 'completed',
+            clientId: 'cl-2',
+            serviceId: 'srv-3',
+            staffId: 'st-2',
+            comment: 'Фейд от 0.5 мм.'
+          },
+          {
+            id: 'bk-3',
+            date: today,
+            time: '14:00',
+            duration: 60,
+            price: 4100,
+            status: 'pending',
+            clientId: 'cl-3',
+            serviceId: 'srv-4',
+            staffId: 'st-3',
+            comment: 'Ждет подтверждения времени после обеда.'
+          },
+          {
+            id: 'bk-4',
+            date: today,
+            time: '16:00',
+            duration: 60,
+            price: 3200,
+            status: 'confirmed',
+            clientId: 'cl-1',
+            serviceId: 'srv-2',
+            staffId: 'st-1',
+            comment: 'Вечерняя укладка.'
+          },
+          {
+            id: 'bk-5',
+            date: tomorrow,
+            time: '12:00',
+            duration: 45,
+            price: 2900,
+            status: 'confirmed',
+            clientId: 'cl-4',
+            serviceId: 'srv-5',
+            staffId: 'st-3',
+            comment: 'Первый визит к косметологу.'
+          },
+          {
+            id: 'bk-6',
+            date: yesterday,
+            time: '15:00',
+            duration: 60,
+            price: 4100,
+            status: 'completed',
+            clientId: 'cl-3',
+            serviceId: 'srv-4',
+            staffId: 'st-3',
+            comment: 'Оплата картой.'
+          },
+          {
+            id: 'bk-7',
+            date: yesterday,
+            time: '17:00',
+            duration: 60,
+            price: 2400,
+            status: 'cancelled',
+            clientId: 'cl-4',
+            serviceId: 'srv-3',
+            staffId: 'st-2',
+            comment: 'Перенес из-за командировки.'
+          }
+        ]
+      };
+    }
+
+    const DB = (() => {
+      function load() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) {
+            const demo = createDemoDatabase();
+            save(demo);
+            return demo;
+          }
+          const parsed = JSON.parse(raw);
+          if (
+            !Array.isArray(parsed.bookings) ||
+            !Array.isArray(parsed.clients) ||
+            !Array.isArray(parsed.services) ||
+            !Array.isArray(parsed.staff)
+          ) {
+            throw new Error('Malformed CRM data');
+          }
+          return parsed;
+        } catch (err) {
+          console.warn('Fallback to demo data:', err);
+          const demo = createDemoDatabase();
+          save(demo);
+          return demo;
+        }
+      }
+
+      function save(data) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        } catch (err) {
+          console.error('localStorage save error:', err);
+          showToast('Ошибка сохранения данных в браузере', 'error');
+        }
+      }
+
+      function reset() {
+        const demo = createDemoDatabase();
+        save(demo);
+        return demo;
+      }
+
+      return { load, save, reset };
+    })();
+
+    // --- 4. СОСТОЯНИЕ ПРИЛОЖЕНИЯ ---
+    const state = {
+      activeTab: 'calendar', // 'calendar' | 'clients' | 'catalog' | 'analytics'
+      selectedDate: toLocalISO(0),
+      staffFilter: 'all',
+      statusFilter: 'all',
+      clientSearch: '',
+      selectedClientId: null,
+      catalogTab: 'services', // 'services' | 'staff'
+      analyticsPeriod: 'all', // 'day' | 'week' | 'all'
+      db: DB.load()
+    };
+
+    function getLookupMaps() {
+      return {
+        clientsById: Object.fromEntries(state.db.clients.map(c => [c.id, c])),
+        servicesById: Object.fromEntries(state.db.services.map(s => [s.id, s])),
+        staffById: Object.fromEntries(state.db.staff.map(st => [st.id, st]))
+      };
+    }
+
+    // --- 5. ОБНОВЛЕНИЕ НАВИГАЦИИ И ШАПКИ ---
+    function syncShellUI() {
+      const user = TG.getUser();
+      document.getElementById('env-pill').textContent = user.inTelegram ? 'Telegram' : 'Web';
+      document.getElementById('manager-subtitle').textContent = user.label;
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const navKey = btn.getAttribute('data-nav');
+        const active = navKey === state.activeTab;
+        btn.style.color = active ? 'var(--tg-theme-button-color)' : 'var(--tg-theme-hint-color)';
+        btn.style.backgroundColor = active ? 'rgba(36, 129, 204, 0.11)' : 'transparent';
+      });
+
+      if (state.activeTab === 'calendar') {
+        TG.setMainButton('+ Новая запись', () => openBookingModal({ date: state.selectedDate }), true);
+      } else if (state.activeTab === 'clients') {
+        TG.setMainButton('+ Добавить клиента', () => openClientModal(), true);
+      } else {
+        TG.setMainButton('+ Записать клиента', () => openBookingModal({ date: state.selectedDate }), true);
+      }
+    }
+
+    function render() {
+      DB.save(state.db);
+      syncShellUI();
+
+      const container = document.getElementById('view-container');
+      if (state.activeTab === 'calendar') {
+        renderCalendarView(container);
+      } else if (state.activeTab === 'clients') {
+        renderClientsView(container);
+      } else if (state.activeTab === 'catalog') {
+        renderCatalogView(container);
+      } else if (state.activeTab === 'analytics') {
+        renderAnalyticsView(container);
+      }
+    }
+
+    function switchTab(tabName) {
+      if (!['calendar', 'clients', 'catalog', 'analytics'].includes(tabName)) return;
+      TG.selection();
+      state.activeTab = tabName;
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // --- 6. ВКЛАДКА 1: КАЛЕНДАРЬ / ЗАПИСИ ---
+    function renderCalendarView(container) {
+      const { clientsById, servicesById, staffById } = getLookupMaps();
+      const dayBookings = state.db.bookings.filter(b => b.date === state.selectedDate);
+
+      const filteredBookings = dayBookings.filter(b => {
+        const matchesStaff = state.staffFilter === 'all' || b.staffId === state.staffFilter;
+        const matchesStatus = state.statusFilter === 'all' || b.status === state.statusFilter;
+        return matchesStaff && matchesStatus;
+      });
+
+      const activeDayRevenue = filteredBookings
+        .filter(b => b.status === 'confirmed' || b.status === 'completed')
+        .reduce((acc, b) => acc + (Number(b.price) || 0), 0);
+
+      // Быстрые даты недели вокруг выбранной даты
+      const quickDays = [-1, 0, 1, 2, 3, 4].map(offset => {
+        const iso = shiftISO(state.selectedDate, offset);
+        const [y, m, d] = iso.split('-').map(Number);
+        const dt = new Date(y, (m || 1) - 1, d || 1);
+        const count = state.db.bookings.filter(b => b.date === iso && b.status !== 'cancelled').length;
+        return {
+          iso,
+          weekday: dt.toLocaleDateString('ru-RU', { weekday: 'short' }),
+          dayNum: dt.getDate(),
+          count
+        };
+      });
+
+      const hoursList = [];
+      for (let h = START_HOUR; h <= END_HOUR; h++) {
+        hoursList.push(`${String(h).padStart(2, '0')}:00`);
+      }
+      const totalGridHeight = (END_HOUR - START_HOUR) * 60 * PX_PER_MINUTE;
+
+      container.innerHTML = `
+        <!-- Панель выбора даты и навигации по дням -->
+        <section class="app-card rounded-3xl p-3.5 space-y-3">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-1.5">
+              <button id="prev-day-btn" type="button" aria-label="Предыдущий день"
+                      class="w-8 h-8 rounded-xl bg-tg-bg flex items-center justify-center active:scale-95 transition-transform">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
+                </svg>
+              </button>
+
+              <button id="jump-today-btn" type="button"
+                      class="px-2.5 h-8 rounded-xl bg-tg-bg text-xs font-semibold active:scale-95 transition-transform">
+                Сегодня
+              </button>
+
+              <button id="next-day-btn" type="button" aria-label="Следующий день"
+                      class="w-8 h-8 rounded-xl bg-tg-bg flex items-center justify-center active:scale-95 transition-transform">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+                </svg>
+              </button>
+
+              <span class="text-xs sm:text-sm font-bold ml-1">${escapeHtml(formatHumanDate(state.selectedDate))}</span>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <input id="calendar-date-picker" type="date" value="${escapeHtml(state.selectedDate)}"
+                     aria-label="Выбрать дату"
+                     class="px-2.5 py-1.5 rounded-xl bg-tg-bg text-xs font-semibold border border-black/10 dark:border-white/10 focus:outline-none" />
+              <div class="text-right hidden sm:block">
+                <div class="text-[10px] text-tg-hint">Выручка дня</div>
+                <div class="text-xs font-bold text-emerald-600 dark:text-emerald-400">${formatMoney(activeDayRevenue)}</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Горизонтальная лента дней с индикатором количества записей -->
+          <div class="grid grid-cols-6 gap-1.5">
+            ${quickDays.map(qd => {
+              const isSelected = qd.iso === state.selectedDate;
+              return `
+                <button type="button" data-pick-date="${qd.iso}"
+                        class="quick-day-btn py-2 px-1 rounded-2xl flex flex-col items-center transition-all active:scale-95 ${
+                          isSelected ? 'shadow-sm' : 'bg-tg-bg'
+                        }"
+                        style="${isSelected ? 'background-color: var(--tg-theme-button-color); color: var(--tg-theme-button-text-color);' : ''}">
+                  <span class="text-[10px] uppercase font-medium opacity-80">${escapeHtml(qd.weekday)}</span>
+                  <span class="text-sm font-bold leading-tight mt-0.5">${qd.dayNum}</span>
+                  <span class="text-[10px] mt-0.5 px-1.5 rounded-full ${
+                    isSelected ? 'bg-white/20 text-white' : 'text-tg-hint'
+                  }">${qd.count} зап.</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </section>
+
+        <!-- Фильтры по мастерам и статусам записей -->
+        <section class="space-y-2">
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            <button type="button" data-staff-filter="all"
+                    class="staff-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition-all ${
+                      state.staffFilter === 'all' ? 'shadow-sm' : 'app-card text-tg-subtitle'
+                    }"
+                    style="${state.staffFilter === 'all' ? 'background-color: var(--tg-theme-button-color); color: var(--tg-theme-button-text-color);' : ''}">
+              Все мастера
+            </button>
+            ${state.db.staff.map(st => {
+              const active = state.staffFilter === st.id;
+              return `
+                <button type="button" data-staff-filter="${escapeHtml(st.id)}"
+                        class="staff-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all ${
+                          active ? 'shadow-sm' : 'app-card'
+                        }"
+                        style="${active ? `background-color: ${st.color}; color: #ffffff;` : ''}">
+                  <span class="w-2 h-2 rounded-full shrink-0" style="background-color: ${active ? '#ffffff' : st.color};"></span>
+                  <span>${escapeHtml(st.name.split(' ')[0])}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            <button type="button" data-bstatus-filter="all"
+                    class="bstatus-chip shrink-0 px-3 py-1 rounded-full text-[11px] font-semibold ${
+                      state.statusFilter === 'all' ? 'bg-slate-800 text-white dark:bg-slate-200 dark:text-slate-900' : 'app-card text-tg-subtitle'
+                    }">
+              Все (${dayBookings.length})
+            </button>
+            ${Object.entries(BOOKING_STATUSES).map(([key, meta]) => {
+              const active = state.statusFilter === key;
+              const cnt = dayBookings.filter(b => b.status === key).length;
+              return `
+                <button type="button" data-bstatus-filter="${key}"
+                        class="bstatus-chip shrink-0 px-3 py-1 rounded-full text-[11px] font-semibold transition-all ${
+                          active ? 'ring-2 ring-blue-500/40' : 'app-card'
+                        }"
+                        style="background-color: ${meta.badgeBg}; color: ${meta.badgeColor};">
+                  ${escapeHtml(meta.label)} (${cnt})
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </section>
+
+        <!-- Временная сетка расписания с 09:00 до 21:00 -->
+        <section class="app-card rounded-3xl p-3 sm:p-4">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h2 class="text-sm font-bold">Расписание дня</h2>
+              <p class="text-[11px] text-tg-hint">Нажмите на свободный слот, чтобы создать запись, или на карточку для редактирования</p>
+            </div>
+            <span class="text-xs font-bold text-emerald-600 dark:text-emerald-400">${formatMoney(activeDayRevenue)}</span>
+          </div>
+
+          <div class="flex gap-2">
+            <!-- Левая шкала часов -->
+            <div class="w-12 shrink-0 relative select-none" style="height: ${totalGridHeight}px;">
+              ${hoursList.map((hr, idx) => `
+                <div class="text-[11px] font-medium text-tg-hint -translate-y-2"
+                     style="position: absolute; top: ${idx * 60 * PX_PER_MINUTE}px;">
+                  ${hr}
+                </div>
+              `).join('')}
+            </div>
+
+            <!-- Правое поле слотов и карточек записей -->
+            <div id="schedule-timeline" class="timeline-canvas flex-1 rounded-2xl border border-black/5 dark:border-white/10 relative overflow-hidden"
+                 style="height: ${totalGridHeight}px;">
+              <!-- Кликабельные слоты каждые 30 минут для быстрой записи -->
+              ${buildHalfHourSlots()}
+
+              <!-- Карточки записей -->
+              ${filteredBookings.map(bk => {
+                const startMin = timeToMinutes(bk.time);
+                const topPx = Math.max(0, (startMin - START_HOUR * 60) * PX_PER_MINUTE);
+                const durationMins = Math.max(15, Number(bk.duration) || 60);
+                const heightPx = Math.max(46, durationMins * PX_PER_MINUTE - 3);
+                const client = clientsById[bk.clientId] || { name: 'Клиент', phone: '' };
+                const servicesLabel = getBookingServicesSummary(bk, servicesById);
+                const master = staffById[bk.staffId] || { name: 'Мастер', color: '#8b5cf6' };
+                const stMeta = BOOKING_STATUSES[bk.status] || BOOKING_STATUSES.confirmed;
+                const endLabel = minutesToTime(startMin + durationMins);
+
+                return `
+                  <div data-booking-card="${escapeHtml(bk.id)}"
+                       class="booking-block absolute left-1.5 right-1.5 rounded-2xl px-3 py-2 cursor-pointer transition-transform active:scale-[0.99] shadow-sm overflow-hidden z-10"
+                       style="
+                         top: ${topPx}px;
+                         height: ${heightPx}px;
+                         background-color: var(--tg-theme-secondary-bg-color);
+                         border-left: 4px solid ${master.color};
+                         border-top: 1px solid var(--app-border);
+                         border-right: 1px solid var(--app-border);
+                         border-bottom: 1px solid var(--app-border);
+                         ${bk.status === 'cancelled' ? 'opacity: 0.55;' : ''}
+                       ">
+                    <div class="flex items-start justify-between gap-2">
+                      <div class="min-w-0">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                          <span class="text-xs font-bold">${escapeHtml(bk.time)}–${escapeHtml(endLabel)}</span>
+                          <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-violet-500/15 text-violet-400">${escapeHtml(minutesToHHMM(durationMins))}</span>
+                          <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full"
+                                style="background-color: ${stMeta.badgeBg}; color: ${stMeta.badgeColor};">
+                            ${escapeHtml(stMeta.label)}
+                          </span>
+                        </div>
+                        <div class="text-xs sm:text-sm font-bold truncate mt-0.5 ${bk.status === 'cancelled' ? 'line-through' : ''}">
+                          ${escapeHtml(client.name)} • <span class="font-medium text-tg-subtitle">${escapeHtml(servicesLabel)}</span>
+                        </div>
+                      </div>
+
+                      <div class="text-right shrink-0">
+                        <div class="text-xs sm:text-sm font-bold">${formatMoney(bk.price)}</div>
+                        <div class="text-[10px] font-medium truncate max-w-[110px]" style="color: ${master.color};">
+                          ${escapeHtml(master.name)}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        </section>
+      `;
+
+      bindCalendarEvents();
+    }
+
+    function buildHalfHourSlots() {
+      const slots = [];
+      const startTotal = START_HOUR * 60;
+      const endTotal = END_HOUR * 60;
+      for (let mins = startTotal; mins < endTotal; mins += 30) {
+        const topPx = (mins - startTotal) * PX_PER_MINUTE;
+        const heightPx = 30 * PX_PER_MINUTE;
+        const label = minutesToTime(mins);
+        slots.push(`
+          <button type="button" data-slot-time="${label}" title="Записать на ${label}"
+                  class="slot-trigger w-full text-left px-2 flex items-center justify-end opacity-0 hover:opacity-100 focus:opacity-100 transition-opacity group"
+                  style="position: absolute; top: ${topPx}px; height: ${heightPx}px; background: rgba(59, 130, 246, 0.04);">
+            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-lg bg-blue-500/15 text-blue-600 dark:text-blue-300 pointer-events-none">
+              + ${label}
+            </span>
+          </button>
+        `);
+      }
+      return slots.join('');
+    }
+
+    function bindCalendarEvents() {
+      document.getElementById('prev-day-btn')?.addEventListener('click', () => {
+        TG.selection();
+        state.selectedDate = shiftISO(state.selectedDate, -1);
+        render();
+      });
+
+      document.getElementById('next-day-btn')?.addEventListener('click', () => {
+        TG.selection();
+        state.selectedDate = shiftISO(state.selectedDate, 1);
+        render();
+      });
+
+      document.getElementById('jump-today-btn')?.addEventListener('click', () => {
+        TG.impact('light');
+        state.selectedDate = toLocalISO(0);
+        render();
+      });
+
+      document.getElementById('calendar-date-picker')?.addEventListener('change', (e) => {
+        if (!e.target.value) return;
+        TG.selection();
+        state.selectedDate = e.target.value;
+        render();
+      });
+
+      document.querySelectorAll('.quick-day-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          TG.selection();
+          state.selectedDate = btn.getAttribute('data-pick-date');
+          render();
+        });
+      });
+
+      document.querySelectorAll('.staff-chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+          TG.selection();
+          state.staffFilter = btn.getAttribute('data-staff-filter');
+          render();
+        });
+      });
+
+      document.querySelectorAll('.bstatus-chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+          TG.selection();
+          state.statusFilter = btn.getAttribute('data-bstatus-filter');
+          render();
+        });
+      });
+
+      const timeline = document.getElementById('schedule-timeline');
+      if (!timeline) return;
+
+      timeline.addEventListener('click', (e) => {
+        const card = e.target.closest('[data-booking-card]');
+        if (card) {
+          TG.impact('light');
+          const bkId = card.getAttribute('data-booking-card');
+          const existing = state.db.bookings.find(b => b.id === bkId);
+          if (existing) openBookingModal({ booking: existing });
+          return;
+        }
+
+        const slotBtn = e.target.closest('[data-slot-time]');
+        if (slotBtn) {
+          TG.impact('light');
+          const slotTime = slotBtn.getAttribute('data-slot-time');
+          const preselectedStaff = state.staffFilter !== 'all' ? state.staffFilter : undefined;
+          openBookingModal({ date: state.selectedDate, time: slotTime, staffId: preselectedStaff });
+        }
+      });
+    }
+
+    // --- 7. ВКЛАДКА 2: КЛИЕНТЫ И ИСТОРИЯ ВИЗИТОВ ---
+    function renderClientsView(container) {
+      const { servicesById, staffById } = getLookupMaps();
+      const q = state.clientSearch.trim().toLowerCase();
+
+      const clients = state.db.clients.filter(c => {
+        if (!q) return true;
+        return (
+          (c.name || '').toLowerCase().includes(q) ||
+          (c.phone || '').toLowerCase().includes(q) ||
+          (c.tg || '').toLowerCase().includes(q)
+        );
+      });
+
+      const selectedClient = state.selectedClientId
+        ? state.db.clients.find(c => c.id === state.selectedClientId) || null
+        : null;
+
+      container.innerHTML = `
+        <section class="flex items-center gap-2">
+          <div class="relative flex-1">
+            <svg class="w-4 h-4 text-tg-hint absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+            </svg>
+            <input id="client-search-input" type="search" value="${escapeHtml(state.clientSearch)}"
+                   placeholder="Поиск клиента по имени, телефону или @username..."
+                   class="w-full pl-10 pr-4 py-2.5 rounded-2xl app-card text-sm focus:outline-none" />
+          </div>
+          <button id="add-client-top-btn" type="button"
+                  class="px-3.5 py-2.5 rounded-2xl text-xs font-semibold shrink-0 active:scale-95 transition-transform shadow-sm"
+                  style="background-color: var(--tg-theme-button-color); color: var(--tg-theme-button-text-color);">
+            + Клиент
+          </button>
+        </section>
+
+        ${selectedClient ? renderClientDetailCard(selectedClient, servicesById, staffById) : ''}
+
+        <section class="space-y-2.5" id="clients-list">
+          ${clients.length === 0 ? `
+            <div class="app-card rounded-3xl p-8 text-center">
+              <div class="text-sm font-semibold">Клиенты не найдены</div>
+              <p class="text-xs text-tg-subtitle mt-1">Измените строку поиска или добавьте нового клиента.</p>
+            </div>
+          ` : clients.map(cl => {
+            const visits = state.db.bookings.filter(b => b.clientId === cl.id && b.status !== 'cancelled');
+            const paidSum = state.db.bookings
+              .filter(b => b.clientId === cl.id && (b.status === 'completed' || b.status === 'confirmed'))
+              .reduce((acc, b) => acc + (Number(b.price) || 0), 0);
+            const isSelected = selectedClient && selectedClient.id === cl.id;
+
+            return `
+              <div data-client-card="${escapeHtml(cl.id)}"
+                   class="app-card rounded-2xl p-4 cursor-pointer transition-all ${isSelected ? 'ring-2 ring-blue-500/50' : ''}">
+                <div class="flex items-start justify-between gap-3">
+                  <div class="min-w-0">
+                    <div class="text-sm sm:text-base font-bold truncate">${escapeHtml(cl.name)}</div>
+                    <div class="text-xs text-tg-subtitle mt-0.5 flex items-center gap-2 flex-wrap">
+                      <span>${escapeHtml(cl.phone)}</span>
+                      ${cl.tg ? `<span class="text-tg-link font-medium">${escapeHtml(cl.tg)}</span>` : ''}
+                    </div>
+                  </div>
+
+                  <div class="text-right shrink-0">
+                    <div class="text-sm font-bold text-emerald-600 dark:text-emerald-400">${formatMoney(paidSum)}</div>
+                    <div class="text-[11px] text-tg-hint">Визитов: ${visits.length}</div>
+                  </div>
+                </div>
+
+                ${cl.notes ? `<p class="text-xs text-tg-hint mt-2 bg-tg-bg rounded-xl px-3 py-1.5">${escapeHtml(cl.notes)}</p>` : ''}
+
+                <div class="mt-3 pt-2.5 border-t border-black/5 dark:border-white/10 flex items-center justify-between gap-2">
+                  <button type="button" data-quick-book-client="${escapeHtml(cl.id)}"
+                          class="px-3 py-1.5 rounded-xl text-xs font-semibold active:scale-95 transition-transform"
+                          style="background-color: var(--tg-theme-button-color); color: var(--tg-theme-button-text-color);">
+                    Записать
+                  </button>
+
+                  <div class="flex items-center gap-1.5">
+                    <button type="button" data-edit-client="${escapeHtml(cl.id)}"
+                            class="px-3 py-1.5 rounded-xl bg-tg-bg text-xs font-semibold active:scale-95 transition-transform">
+                      Изменить
+                    </button>
+                    <button type="button" data-open-history="${escapeHtml(cl.id)}"
+                            class="px-3 py-1.5 rounded-xl bg-tg-bg text-xs font-semibold text-tg-link active:scale-95 transition-transform">
+                      История
+                    </button>
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </section>
+      `;
+
+      bindClientsViewEvents();
+    }
+
+    function renderClientDetailCard(client, servicesById, staffById) {
+      const history = state.db.bookings
+        .filter(b => b.clientId === client.id)
+        .sort((a, b) => `${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`));
+
+      const totalSpent = history
+        .filter(b => b.status === 'completed' || b.status === 'confirmed')
+        .reduce((acc, b) => acc + (Number(b.price) || 0), 0);
+
+      return `
+        <section class="app-card rounded-3xl p-4 space-y-3 border-2" style="border-color: var(--tg-theme-button-color);">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <span class="text-[10px] font-bold uppercase tracking-wider text-tg-link">Карточка клиента</span>
+              <h3 class="text-base font-bold">${escapeHtml(client.name)}</h3>
+              <p class="text-xs text-tg-subtitle">${escapeHtml(client.phone)} ${client.tg ? `• ${escapeHtml(client.tg)}` : ''}</p>
+            </div>
+            <button id="close-client-detail" type="button" class="p-1.5 rounded-xl bg-tg-bg text-xs font-semibold">Закрыть</button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div class="p-2.5 rounded-2xl bg-tg-bg">
+              <div class="text-[11px] text-tg-hint">Суммарный чек</div>
+              <div class="text-sm font-bold text-emerald-600 dark:text-emerald-400">${formatMoney(totalSpent)}</div>
+            </div>
+            <div class="p-2.5 rounded-2xl bg-tg-bg">
+              <div class="text-[11px] text-tg-hint">Всего записей</div>
+              <div class="text-sm font-bold">${history.length}</div>
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="text-xs font-bold">История посещений</div>
+            ${history.length === 0 ? `
+              <p class="text-xs text-tg-hint">Записей пока нет.</p>
+            ` : history.map(h => {
+              const servicesLabel = getBookingServicesSummary(h, servicesById);
+              const stf = staffById[h.staffId] || { name: 'Мастер' };
+              const meta = BOOKING_STATUSES[h.status] || BOOKING_STATUSES.confirmed;
+              return `
+                <div class="p-2.5 rounded-2xl bg-tg-bg flex items-center justify-between gap-2 text-xs">
+                  <div class="min-w-0">
+                    <div class="font-semibold truncate">${escapeHtml(servicesLabel)}</div>
+                    <div class="text-[11px] text-tg-hint">${escapeHtml(h.date)} в ${escapeHtml(h.time)} • ${escapeHtml(formatDurationLabel(h.duration || 60))} • ${escapeHtml(stf.name)}</div>
+                  </div>
+                  <div class="text-right shrink-0">
+                    <div class="font-bold">${formatMoney(h.price)}</div>
+                    <span class="text-[10px] font-semibold" style="color: ${meta.badgeColor};">${escapeHtml(meta.label)}</span>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </section>
+      `;
+    }
+
+    function bindClientsViewEvents() {
+      const searchInput = document.getElementById('client-search-input');
+      if (searchInput) {
+        searchInput.addEventListener('input', (e) => {
+          state.clientSearch = e.target.value;
+          render();
+          const next = document.getElementById('client-search-input');
+          if (next) {
+            next.focus();
+            next.setSelectionRange(next.value.length, next.value.length);
+          }
+        });
+      }
+
+      document.getElementById('add-client-top-btn')?.addEventListener('click', () => {
+        TG.impact('light');
+        openClientModal();
+      });
+
+      document.getElementById('close-client-detail')?.addEventListener('click', () => {
+        TG.selection();
+        state.selectedClientId = null;
+        render();
+      });
+
+      const list = document.getElementById('clients-list');
+      if (!list) return;
+
+      list.addEventListener('click', (e) => {
+        const bookBtn = e.target.closest('[data-quick-book-client]');
+        if (bookBtn) {
+          TG.impact('medium');
+          openBookingModal({
+            date: state.selectedDate,
+            clientId: bookBtn.getAttribute('data-quick-book-client')
+          });
+          return;
+        }
+
+        const editBtn = e.target.closest('[data-edit-client]');
+        if (editBtn) {
+          TG.impact('light');
+          const cl = state.db.clients.find(c => c.id === editBtn.getAttribute('data-edit-client'));
+          if (cl) openClientModal(cl);
+          return;
+        }
+
+        const histBtn = e.target.closest('[data-open-history]');
+        if (histBtn) {
+          TG.selection();
+          state.selectedClientId = histBtn.getAttribute('data-open-history');
+          render();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          return;
+        }
+
+        const card = e.target.closest('[data-client-card]');
+        if (card) {
+          TG.selection();
+          state.selectedClientId = card.getAttribute('data-client-card');
+          render();
+        }
+      });
+    }
+
+    // --- 8. ВКЛАДКА 3: УСЛУГИ И МАСТЕРА ---
+    function renderCatalogView(container) {
+      container.innerHTML = `
+        <section class="grid grid-cols-2 gap-2 p-1 rounded-2xl app-card">
+          <button type="button" data-cat-tab="services"
+                  class="cat-switch py-2 rounded-xl text-xs font-bold transition-all"
+                  style="${state.catalogTab === 'services' ? 'background-color: var(--tg-theme-button-color); color: var(--tg-theme-button-text-color);' : 'color: var(--tg-theme-hint-color);'}">
+            Услуги (${state.db.services.length})
+          </button>
+          <button type="button" data-cat-tab="staff"
+                  class="cat-switch py-2 rounded-xl text-xs font-bold transition-all"
+                  style="${state.catalogTab === 'staff' ? 'background-color: var(--tg-theme-button-color); color: var(--tg-theme-button-text-color);' : 'color: var(--tg-theme-hint-color);'}">
+            Специалисты (${state.db.staff.length})
+          </button>
+        </section>
+
+        ${state.catalogTab === 'services' ? renderServicesSection() : renderStaffSection()}
+      `;
+
+      document.querySelectorAll('.cat-switch').forEach(btn => {
+        btn.addEventListener('click', () => {
+          TG.selection();
+          state.catalogTab = btn.getAttribute('data-cat-tab');
+          render();
+        });
+      });
+
+      if (state.catalogTab === 'services') {
+        bindServicesEvents();
+      } else {
+        bindStaffEvents();
+      }
+    }
+
+    function renderServicesSection() {
+      const presets = ['00:15', '00:30', '00:45', '01:00', '01:30', '02:00'];
+      return `
+        <section class="app-card rounded-3xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 id="service-form-heading" class="text-sm font-bold">Добавить услугу в прайс</h2>
+            <button id="cancel-edit-service-btn" type="button" class="hidden text-xs font-semibold text-tg-hint">Отменить правку</button>
+          </div>
+
+          <form id="add-service-form" class="space-y-3">
+            <input type="hidden" id="srv-edit-id" value="" />
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <input id="srv-title" type="text" required placeholder="Название услуги"
+                     class="w-full px-3 py-2 rounded-xl bg-tg-bg text-xs font-medium border border-black/10 dark:border-white/10 focus:outline-none" />
+              <input id="srv-category" type="text" placeholder="Категория (например: Уход)"
+                     class="w-full px-3 py-2 rounded-xl bg-tg-bg text-xs font-medium border border-black/10 dark:border-white/10 focus:outline-none" />
+            </div>
+
+            <!-- Поминутная настройка длительности ЧЧ:ММ + пресеты -->
+            <div class="p-3 rounded-2xl bg-tg-bg border border-black/10 dark:border-white/10 space-y-2.5">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <label class="text-xs font-semibold text-tg-subtitle">Длительность (ЧЧ:ММ, поминутно)</label>
+                <span id="srv-duration-preview" class="text-xs font-bold text-violet-400">01:00 (60 мин)</span>
+              </div>
+
+              <div class="grid grid-cols-3 gap-2">
+                <div>
+                  <label class="block text-[10px] text-tg-hint mb-0.5">Часы (0–23)</label>
+                  <input id="srv-hh" type="number" min="0" max="23" step="1" value="1"
+                         class="w-full px-2.5 py-1.5 rounded-xl app-card text-xs font-semibold focus:outline-none" />
+                </div>
+                <div>
+                  <label class="block text-[10px] text-tg-hint mb-0.5">Минуты (0–59)</label>
+                  <input id="srv-mm" type="number" min="0" max="59" step="1" value="0"
+                         class="w-full px-2.5 py-1.5 rounded-xl app-card text-xs font-semibold focus:outline-none" />
+                </div>
+                <div>
+                  <label class="block text-[10px] text-tg-hint mb-0.5">Формат ЧЧ:ММ</label>
+                  <input id="srv-hhmm" type="text" value="01:00" placeholder="00:00"
+                         class="w-full px-2.5 py-1.5 rounded-xl app-card text-xs font-bold focus:outline-none" />
+                </div>
+              </div>
+
+              <div class="flex items-center gap-1.5 flex-wrap">
+                ${presets.map(p => `
+                  <button type="button" data-srv-preset="${p}"
+                          class="srv-preset-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold app-card hover:border-violet-400 transition-colors">
+                    ${p}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              <input id="srv-price" type="number" min="0" step="50" required placeholder="Цена (₽)"
+                     class="w-full px-3 py-2 rounded-xl bg-tg-bg text-xs font-medium border border-black/10 dark:border-white/10 focus:outline-none" />
+              <button id="srv-submit-btn" type="submit"
+                      class="col-span-2 sm:col-span-2 py-2 px-4 rounded-xl text-xs font-semibold active:scale-95 transition-transform shadow-sm"
+                      style="background-color: var(--tg-theme-button-color); color: var(--tg-theme-button-text-color);">
+                Добавить услугу
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <section class="space-y-2.5" id="services-list">
+          ${state.db.services.map(srv => {
+            const durMins = Math.max(1, Number(srv.duration) || 60);
+            return `
+              <div class="app-card rounded-2xl p-3.5 flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-sm font-bold">${escapeHtml(srv.title)}</span>
+                    ${srv.category ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-tg-bg text-tg-subtitle">${escapeHtml(srv.category)}</span>` : ''}
+                  </div>
+                  <div class="text-xs text-tg-hint mt-0.5">Длительность: ${escapeHtml(formatDurationLabel(durMins))}</div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <span class="text-sm font-bold">${formatMoney(srv.price)}</span>
+                  <button type="button" data-edit-service="${escapeHtml(srv.id)}"
+                          class="px-2.5 py-1 rounded-xl bg-tg-bg text-[11px] font-semibold">
+                    Изм.
+                  </button>
+                  <button type="button" data-del-service="${escapeHtml(srv.id)}" aria-label="Удалить услугу"
+                          class="p-1.5 rounded-xl text-tg-hint hover:text-red-500">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </section>
+      `;
+    }
+
+    function syncServiceDurationInputs(totalMinutes) {
+      const mins = Math.max(1, Math.min(23 * 60 + 59, Math.round(Number(totalMinutes) || 60)));
+      const hh = Math.floor(mins / 60);
+      const mm = mins % 60;
+      const hhmm = minutesToHHMM(mins);
+      const hhInput = document.getElementById('srv-hh');
+      const mmInput = document.getElementById('srv-mm');
+      const hhmmInput = document.getElementById('srv-hhmm');
+      const preview = document.getElementById('srv-duration-preview');
+      if (hhInput) hhInput.value = String(hh);
+      if (mmInput) mmInput.value = String(mm);
+      if (hhmmInput) hhmmInput.value = hhmm;
+      if (preview) preview.textContent = formatDurationLabel(mins);
+    }
+
+    function readServiceDurationMinutes() {
+      const hhmmInput = document.getElementById('srv-hhmm');
+      const parsedFromText = hhmmToMinutes(hhmmInput?.value);
+      if (parsedFromText !== null) return parsedFromText;
+
+      const h = Math.max(0, Math.min(23, Number(document.getElementById('srv-hh')?.value) || 0));
+      const m = Math.max(0, Math.min(59, Number(document.getElementById('srv-mm')?.value) || 0));
+      const total = h * 60 + m;
+      return total > 0 ? total : 60;
+    }
+
+    function bindServicesEvents() {
+      const hhInput = document.getElementById('srv-hh');
+      const mmInput = document.getElementById('srv-mm');
+      const hhmmInput = document.getElementById('srv-hhmm');
+
+      const updateFromHM = () => {
+        const h = Math.max(0, Math.min(23, Number(hhInput?.value) || 0));
+        const m = Math.max(0, Math.min(59, Number(mmInput?.value) || 0));
+        const total = (h * 60 + m) || 1;
+        syncServiceDurationInputs(total);
+      };
+
+      hhInput?.addEventListener('input', updateFromHM);
+      mmInput?.addEventListener('input', updateFromHM);
+
+      hhmmInput?.addEventListener('input', (e) => {
+        const parsed = hhmmToMinutes(e.target.value);
+        if (parsed !== null) {
+          const h = Math.floor(parsed / 60);
+          const m = parsed % 60;
+          if (hhInput) hhInput.value = String(h);
+          if (mmInput) mmInput.value = String(m);
+          const preview = document.getElementById('srv-duration-preview');
+          if (preview) preview.textContent = formatDurationLabel(parsed);
+        }
+      });
+
+      document.querySelectorAll('.srv-preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          TG.selection();
+          const preset = btn.getAttribute('data-srv-preset');
+          const mins = hhmmToMinutes(preset);
+          if (mins !== null) syncServiceDurationInputs(mins);
+        });
+      });
+
+      document.getElementById('cancel-edit-service-btn')?.addEventListener('click', () => {
+        document.getElementById('srv-edit-id').value = '';
+        document.getElementById('service-form-heading').textContent = 'Добавить услугу в прайс';
+        document.getElementById('srv-submit-btn').textContent = 'Добавить услугу';
+        document.getElementById('cancel-edit-service-btn').classList.add('hidden');
+        document.getElementById('add-service-form').reset();
+        syncServiceDurationInputs(60);
+      });
+
+      document.getElementById('add-service-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const editId = document.getElementById('srv-edit-id').value;
+        const title = document.getElementById('srv-title').value.trim();
+        const category = document.getElementById('srv-category').value.trim() || 'Основное';
+        const duration = readServiceDurationMinutes();
+        const price = Math.max(0, Number(document.getElementById('srv-price').value) || 0);
+        if (!title) return;
+
+        if (editId) {
+          const idx = state.db.services.findIndex(s => s.id === editId);
+          if (idx !== -1) {
+            state.db.services[idx] = { ...state.db.services[idx], title, category, duration, price };
+            showToast('Услуга обновлена', 'success');
+          }
+        } else {
+          state.db.services.unshift({
+            id: `srv-${Date.now()}`,
+            title,
+            category,
+            duration,
+            price
+          });
+          showToast('Услуга добавлена в каталог', 'success');
+        }
+        TG.notify('success');
+        render();
+      });
+
+      document.getElementById('services-list')?.addEventListener('click', (e) => {
+        const editBtn = e.target.closest('[data-edit-service]');
+        if (editBtn) {
+          const srv = state.db.services.find(s => s.id === editBtn.getAttribute('data-edit-service'));
+          if (!srv) return;
+          document.getElementById('srv-edit-id').value = srv.id;
+          document.getElementById('srv-title').value = srv.title;
+          document.getElementById('srv-category').value = srv.category || '';
+          document.getElementById('srv-price').value = srv.price;
+          document.getElementById('service-form-heading').textContent = 'Редактировать услугу';
+          document.getElementById('srv-submit-btn').textContent = 'Сохранить изменения';
+          document.getElementById('cancel-edit-service-btn').classList.remove('hidden');
+          syncServiceDurationInputs(srv.duration || 60);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          return;
+        }
+
+        const delBtn = e.target.closest('[data-del-service]');
+        if (!delBtn) return;
+        const id = delBtn.getAttribute('data-del-service');
+        state.db.services = state.db.services.filter(s => s.id !== id);
+        TG.impact('light');
+        showToast('Услуга удалена', 'info');
+        render();
+      });
+    }
+
+    function renderStaffSection() {
+      return `
+        <section class="app-card rounded-3xl p-4 space-y-3">
+          <h2 class="text-sm font-bold">Добавить специалиста / мастера</h2>
+          <form id="add-staff-form" class="space-y-2.5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <input id="st-name" type="text" required placeholder="Имя и фамилия мастера"
+                     class="w-full px-3 py-2 rounded-xl bg-tg-bg text-xs font-medium border border-black/10 dark:border-white/10 focus:outline-none" />
+              <input id="st-role" type="text" required placeholder="Специализация / должность"
+                     class="w-full px-3 py-2 rounded-xl bg-tg-bg text-xs font-medium border border-black/10 dark:border-white/10 focus:outline-none" />
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2" id="st-color-picker">
+                ${STAFF_COLORS.map((hex, i) => `
+                  <button type="button" data-color="${hex}"
+                          class="st-color-dot w-7 h-7 rounded-full border-2 ${i === 0 ? 'border-black dark:border-white scale-110' : 'border-transparent'}"
+                          style="background-color: ${hex};"></button>
+                `).join('')}
+              </div>
+              <input type="hidden" id="st-color-val" value="${STAFF_COLORS[0]}" />
+              <button type="submit"
+                      class="py-2 px-4 rounded-xl text-xs font-semibold active:scale-95 transition-transform shadow-sm"
+                      style="background-color: var(--tg-theme-button-color); color: var(--tg-theme-button-text-color);">
+                Добавить мастера
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <section class="space-y-2.5" id="staff-list">
+          ${state.db.staff.map(st => {
+            const bookingsCount = state.db.bookings.filter(b => b.staffId === st.id && b.status !== 'cancelled').length;
+            return `
+              <div class="app-card rounded-2xl p-3.5 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  <span class="w-4 h-4 rounded-full shrink-0" style="background-color: ${st.color};"></span>
+                  <div class="min-w-0">
+                    <div class="text-sm font-bold truncate">${escapeHtml(st.name)}</div>
+                    <div class="text-xs text-tg-subtitle truncate">${escapeHtml(st.role)}</div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <span class="text-xs font-semibold px-2.5 py-1 rounded-xl bg-tg-bg">${bookingsCount} зап.</span>
+                  ${state.db.staff.length > 1 ? `
+                    <button type="button" data-del-staff="${escapeHtml(st.id)}" aria-label="Удалить мастера"
+                            class="p-1.5 rounded-xl text-tg-hint hover:text-red-500">
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                      </svg>
+                    </button>
+                  ` : ''}
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </section>
+      `;
+    }
+
+    function bindStaffEvents() {
+      document.querySelectorAll('.st-color-dot').forEach(dot => {
+        dot.addEventListener('click', () => {
+          TG.selection();
+          const c = dot.getAttribute('data-color');
+          document.getElementById('st-color-val').value = c;
+          document.querySelectorAll('.st-color-dot').forEach(d => {
+            d.classList.remove('border-black', 'dark:border-white', 'scale-110');
+            d.classList.add('border-transparent');
+          });
+          dot.classList.remove('border-transparent');
+          dot.classList.add('border-black', 'dark:border-white', 'scale-110');
+        });
+      });
+
+      document.getElementById('add-staff-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = document.getElementById('st-name').value.trim();
+        const role = document.getElementById('st-role').value.trim();
+        const color = document.getElementById('st-color-val').value || STAFF_COLORS[0];
+        if (!name || !role) return;
+
+        state.db.staff.push({
+          id: `st-${Date.now()}`,
+          name,
+          role,
+          color
+        });
+        TG.notify('success');
+        showToast('Специалист добавлен', 'success');
+        render();
+      });
+
+      document.getElementById('staff-list')?.addEventListener('click', (e) => {
+        const delBtn = e.target.closest('[data-del-staff]');
+        if (!delBtn) return;
+        const id = delBtn.getAttribute('data-del-staff');
+        state.db.staff = state.db.staff.filter(s => s.id !== id);
+        if (state.staffFilter === id) state.staffFilter = 'all';
+        TG.impact('light');
+        showToast('Специалист удален', 'info');
+        render();
+      });
+    }
+
+    // --- 9. ВКЛАДКА 4: АНАЛИТИКА И ФИНАНСЫ ---
+    function renderAnalyticsView(container) {
+      const { servicesById, staffById } = getLookupMaps();
+      const today = toLocalISO(0);
+      const weekAgo = shiftISO(today, -7);
+
+      const periodBookings = state.db.bookings.filter(b => {
+        if (state.analyticsPeriod === 'day') return b.date === state.selectedDate;
+        if (state.analyticsPeriod === 'week') return b.date >= weekAgo && b.date <= today;
+        return true;
+      });
+
+      const validBookings = periodBookings.filter(b => b.status === 'confirmed' || b.status === 'completed');
+      const revenue = validBookings.reduce((acc, b) => acc + (Number(b.price) || 0), 0);
+      const visitsCount = validBookings.length;
+      const avgCheck = visitsCount > 0 ? Math.round(revenue / visitsCount) : 0;
+      const totalBookedMins = validBookings.reduce((acc, b) => acc + Math.max(15, Number(b.duration) || 60), 0);
+
+      const daysInPeriod = state.analyticsPeriod === 'day'
+        ? 1
+        : state.analyticsPeriod === 'week'
+          ? 7
+          : Math.max(1, new Set(state.db.bookings.map(b => b.date)).size);
+      const capacityMins = Math.max(60, state.db.staff.length * (END_HOUR - START_HOUR) * 60 * daysInPeriod);
+      const loadPercent = Math.min(100, Math.round((totalBookedMins / capacityMins) * 100));
+
+      const staffTotals = {};
+      validBookings.forEach(b => {
+        const stf = staffById[b.staffId] || { id: 'unknown', name: 'Специалист', color: '#3b82f6' };
+        if (!staffTotals[stf.id]) {
+          staffTotals[stf.id] = { id: stf.id, name: stf.name, color: stf.color, count: 0, sum: 0 };
+        }
+        staffTotals[stf.id].count += 1;
+        staffTotals[stf.id].sum += Number(b.price) || 0;
+      });
+      const staffBreakdown = Object.values(staffTotals)
+        .sort((a, b) => b.sum - a.sum)
+        .map(item => ({
+          ...item,
+          share: revenue > 0 ? Math.round((item.sum / revenue) * 100) : 0
+        }));
+
+      // Разбивка по услугам (поддержка множественного выбора serviceIds)
+      const serviceTotals = {};
+      validBookings.forEach(b => {
+        const sIds = getBookingServiceIds(b);
+        if (sIds.length <= 1) {
+          const srv = servicesById[sIds[0]];
+          const title = srv ? srv.title : (b.serviceTitle || 'Прочая услуга');
+          if (!serviceTotals[title]) serviceTotals[title] = { title, count: 0, sum: 0 };
+          serviceTotals[title].count += 1;
+          serviceTotals[title].sum += Number(b.price) || 0;
+        } else {
+          const sumCatalogPrices = sIds.reduce((acc, sid) => acc + (Number(servicesById[sid]?.price) || 0), 0);
+          sIds.forEach(sid => {
+            const srv = servicesById[sid];
+            const title = srv ? srv.title : 'Прочая услуга';
+            const sharePrice = sumCatalogPrices > 0
+              ? Math.round((Number(b.price) || 0) * ((Number(srv?.price) || 0) / sumCatalogPrices))
+              : Math.round((Number(b.price) || 0) / sIds.length);
+            if (!serviceTotals[title]) serviceTotals[title] = { title, count: 0, sum: 0 };
+            serviceTotals[title].count += 1;
+            serviceTotals[title].sum += sharePrice;
+          });
+        }
+      });
+      const serviceBreakdown = Object.values(serviceTotals).sort((a, b) => b.sum - a.sum);
+
+      const periods = [
+        { key: 'day', label: 'Выбранный день' },
+        { key: 'week', label: '7 дней' },
+        { key: 'all', label: 'Всё время' }
+      ];
+
+      container.innerHTML = `
+        <section class="flex items-center justify-between gap-2 flex-wrap">
+          <h2 class="text-sm font-bold">Финансовая сводка</h2>
+          <div class="flex items-center gap-1.5">
+            ${periods.map(p => {
+              const active = state.analyticsPeriod === p.key;
+              return `
+                <button type="button" data-period="${p.key}"
+                        class="period-btn px-3 py-1.5 rounded-xl text-xs font-semibold ${
+                          active ? 'shadow-sm' : 'app-card text-tg-subtitle'
+                        }"
+                        style="${active ? 'background-color: var(--tg-theme-button-color); color: var(--tg-theme-button-text-color);' : ''}">
+                  ${escapeHtml(p.label)}
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </section>
+
+        <section class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div class="app-card rounded-2xl p-3.5">
+            <div class="text-[11px] text-tg-subtitle">Выручка</div>
+            <div class="text-base sm:text-lg font-bold mt-1 text-emerald-600 dark:text-emerald-400">${formatMoney(revenue)}</div>
+            <div class="text-[10px] text-tg-hint mt-0.5">Подтв. и заверш.</div>
+          </div>
+
+          <div class="app-card rounded-2xl p-3.5">
+            <div class="text-[11px] text-tg-subtitle">Визитов</div>
+            <div class="text-base sm:text-lg font-bold mt-1">${visitsCount}</div>
+            <div class="text-[10px] text-tg-hint mt-0.5">Всего записей: ${periodBookings.length}</div>
+          </div>
+
+          <div class="app-card rounded-2xl p-3.5">
+            <div class="text-[11px] text-tg-subtitle">Средний чек</div>
+            <div class="text-base sm:text-lg font-bold mt-1">${formatMoney(avgCheck)}</div>
+            <div class="text-[10px] text-tg-hint mt-0.5">На 1 визит</div>
+          </div>
+
+          <div class="app-card rounded-2xl p-3.5">
+            <div class="text-[11px] text-tg-subtitle">Загруженность</div>
+            <div class="text-base sm:text-lg font-bold mt-1" style="color: var(--tg-theme-button-color);">${loadPercent}%</div>
+            <div class="text-[10px] text-tg-hint mt-0.5">${totalBookedMins} мин занято</div>
+          </div>
+        </section>
+
+        <section class="app-card rounded-3xl p-4 space-y-3.5">
+          <h3 class="text-sm font-bold">Выручка по специалистам</h3>
+          ${staffBreakdown.length === 0 ? `<p class="text-xs text-tg-hint">Нет данных за период.</p>` : staffBreakdown.map(item => `
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs font-semibold">
+                <div class="flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full" style="background-color: ${item.color};"></span>
+                  <span>${escapeHtml(item.name)}</span>
+                  <span class="text-tg-hint font-normal">(${item.count} виз.)</span>
+                </div>
+                <span>${formatMoney(item.sum)} • ${item.share}%</span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-tg-bg overflow-hidden">
+                <div class="h-full rounded-full" style="width: ${item.share}%; background-color: ${item.color};"></div>
+              </div>
+            </div>
+          `).join('')}
+        </section>
+
+        <section class="app-card rounded-3xl p-4 space-y-3">
+          <h3 class="text-sm font-bold">Топ услуг по выручке</h3>
+          ${serviceBreakdown.length === 0 ? `<p class="text-xs text-tg-hint">Нет данных за период.</p>` : `
+            <div class="divide-y divide-black/5 dark:divide-white/10">
+              ${serviceBreakdown.map(s => `
+                <div class="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-2 text-xs">
+                  <div class="min-w-0">
+                    <div class="font-semibold truncate">${escapeHtml(s.title)}</div>
+                    <div class="text-[11px] text-tg-hint">Записей: ${s.count}</div>
+                  </div>
+                  <div class="font-bold shrink-0">${formatMoney(s.sum)}</div>
+                </div>
+              `).join('')}
+            </div>
+          `}
+        </section>
+      `;
+
+      document.querySelectorAll('.period-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          TG.selection();
+          state.analyticsPeriod = btn.getAttribute('data-period');
+          render();
+        });
+      });
+    }
+
+    // --- 10. МОДАЛЬНОЕ ОКНО ЗАПИСИ (СОЗДАНИЕ / РЕДАКТИРОВАНИЕ / ПРОВЕРКА ПЕРЕСЕЧЕНИЙ) ---
+    const bookingModal = document.getElementById('booking-modal');
+    const bookingForm = document.getElementById('booking-form');
+    let selectedBookingServiceIds = [];
+
+    function populateBookingTimeOptions() {
+      const select = document.getElementById('booking-time');
+      const opts = [];
+      for (let m = START_HOUR * 60; m <= (END_HOUR - 1) * 60 + 30; m += 30) {
+        const lbl = minutesToTime(m);
+        opts.push(`<option value="${lbl}">${lbl}</option>`);
+      }
+      select.innerHTML = opts.join('');
+    }
+
+    function renderBookingServicesChecklist({ syncTotals = false } = {}) {
+      const checklistEl = document.getElementById('booking-services-checklist');
+      const countEl = document.getElementById('booking-selected-count');
+      const searchVal = (document.getElementById('booking-services-search')?.value || '').trim().toLowerCase();
+
+      const filtered = state.db.services.filter(s => {
+        if (!searchVal) return true;
+        return (s.title || '').toLowerCase().includes(searchVal) ||
+          (s.category || '').toLowerCase().includes(searchVal);
+      });
+
+      if (checklistEl) {
+        if (filtered.length === 0) {
+          checklistEl.innerHTML = `<div class="text-xs text-tg-hint py-2 text-center">Услуги не найдены</div>`;
+        } else {
+          checklistEl.innerHTML = filtered.map(srv => {
+            const checked = selectedBookingServiceIds.includes(srv.id);
+            return `
+              <label data-service-option="${escapeHtml(srv.id)}"
+                     class="flex items-center justify-between gap-2 p-2 rounded-xl cursor-pointer transition-colors ${
+                       checked ? 'bg-violet-500/20 border border-violet-500/50' : 'app-card hover:border-violet-500/30'
+                     }">
+                <div class="flex items-center gap-2 min-w-0">
+                  <input type="checkbox" ${checked ? 'checked' : ''} class="rounded accent-violet-500 shrink-0" />
+                  <div class="min-w-0">
+                    <div class="text-xs font-semibold truncate">${escapeHtml(srv.title)}</div>
+                    <div class="text-[10px] text-tg-hint">${escapeHtml(srv.category || 'Услуга')} • ${escapeHtml(minutesToHHMM(srv.duration || 60))} (${Number(srv.duration) || 60} мин)</div>
+                  </div>
+                </div>
+                <span class="text-xs font-bold shrink-0">${formatMoney(srv.price)}</span>
+              </label>
+            `;
+          }).join('');
+        }
+      }
+
+      if (countEl) {
+        countEl.textContent = `Выбрано: ${selectedBookingServiceIds.length}`;
+      }
+
+      updateBookingServicesSummary({ syncTotals });
+    }
+
+    function updateBookingServicesSummary({ syncTotals = false } = {}) {
+      const { servicesById } = getLookupMaps();
+      const chosen = selectedBookingServiceIds.map(id => servicesById[id]).filter(Boolean);
+      const totalMins = chosen.reduce((acc, s) => acc + Math.max(1, Number(s.duration) || 60), 0);
+      const totalPrice = chosen.reduce((acc, s) => acc + Math.max(0, Number(s.price) || 0), 0);
+
+      const durSummaryEl = document.getElementById('booking-summary-duration');
+      const priceSummaryEl = document.getElementById('booking-summary-price');
+      const titlesEl = document.getElementById('booking-selected-titles');
+
+      if (durSummaryEl) {
+        durSummaryEl.textContent = `Длительность: ${totalMins > 0 ? formatDurationLabel(totalMins) : '00:00 (0 мин)'}`;
+      }
+      if (priceSummaryEl) {
+        priceSummaryEl.textContent = `Сумма услуг: ${formatMoney(totalPrice)}`;
+      }
+      if (titlesEl) {
+        titlesEl.textContent = chosen.length > 0 ? chosen.map(s => s.title).join(' + ') : 'Выберите хотя бы одну услугу';
+      }
+
+      if (syncTotals && chosen.length > 0) {
+        document.getElementById('booking-duration').value = String(totalMins);
+        document.getElementById('booking-price').value = String(totalPrice);
+        checkSlotConflict();
+      }
+    }
+
+    function setBookingStatusUI(statusKey) {
+      document.getElementById('booking-status').value = statusKey;
+      document.querySelectorAll('.b-status-btn').forEach(btn => {
+        const val = btn.getAttribute('data-status-val');
+        const meta = BOOKING_STATUSES[val];
+        const active = val === statusKey;
+        btn.style.backgroundColor = active ? meta.badgeBg : 'transparent';
+        btn.style.color = active ? meta.badgeColor : 'var(--tg-theme-hint-color)';
+        btn.style.borderColor = active ? meta.borderColor : 'var(--app-border)';
+      });
+    }
+
+    function checkSlotConflict() {
+      const editId = document.getElementById('booking-edit-id').value;
+      const date = document.getElementById('booking-date').value;
+      const time = document.getElementById('booking-time').value;
+      const duration = Number(document.getElementById('booking-duration').value) || 60;
+      const staffId = document.getElementById('booking-staff-select').value;
+      const status = document.getElementById('booking-status').value;
+
+      const alertBox = document.getElementById('booking-conflict-alert');
+      if (status === 'cancelled' || !date || !time || !staffId) {
+        alertBox.classList.add('hidden');
+        return;
+      }
+
+      const startA = timeToMinutes(time);
+      const endA = startA + duration;
+
+      const hasOverlap = state.db.bookings.some(b => {
+        if (b.id === editId) return false;
+        if (b.date !== date || b.staffId !== staffId || b.status === 'cancelled') return false;
+        const startB = timeToMinutes(b.time);
+        const endB = startB + (Number(b.duration) || 60);
+        return startA < endB && endA > startB;
+      });
+
+      if (hasOverlap) {
+        alertBox.classList.remove('hidden');
+      } else {
+        alertBox.classList.add('hidden');
+      }
+    }
+
+    function openBookingModal({ booking = null, date = null, time = '10:00', clientId = null, staffId = null } = {}) {
+      populateBookingTimeOptions();
+
+      const clientSelect = document.getElementById('booking-client-select');
+      clientSelect.innerHTML = state.db.clients
+        .map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)} (${escapeHtml(c.phone)})</option>`)
+        .join('');
+
+      const staffSelect = document.getElementById('booking-staff-select');
+      staffSelect.innerHTML = state.db.staff
+        .map(st => `<option value="${escapeHtml(st.id)}">${escapeHtml(st.name)}</option>`)
+        .join('');
+
+      const searchInput = document.getElementById('booking-services-search');
+      if (searchInput) searchInput.value = '';
+
+      document.getElementById('inline-new-client-box').classList.add('hidden');
+      document.getElementById('inline-client-name').value = '';
+      document.getElementById('inline-client-phone').value = '';
+      document.getElementById('inline-client-tg').value = '';
+
+      if (booking) {
+        document.getElementById('booking-modal-title').textContent = 'Редактирование записи';
+        document.getElementById('booking-edit-id').value = booking.id;
+        clientSelect.value = booking.clientId || (state.db.clients[0]?.id || '');
+        staffSelect.value = booking.staffId || (state.db.staff[0]?.id || '');
+        selectedBookingServiceIds = getBookingServiceIds(booking);
+        renderBookingServicesChecklist({ syncTotals: false });
+        document.getElementById('booking-date').value = booking.date || state.selectedDate;
+        document.getElementById('booking-time').value = booking.time || '10:00';
+        document.getElementById('booking-duration').value = booking.duration || 60;
+        document.getElementById('booking-price').value = booking.price ?? 0;
+        document.getElementById('booking-comment').value = booking.comment || '';
+        setBookingStatusUI(booking.status || 'confirmed');
+        document.getElementById('delete-booking-btn').classList.remove('hidden');
+      } else {
+        document.getElementById('booking-modal-title').textContent = 'Новая запись клиента';
+        document.getElementById('booking-edit-id').value = '';
+        if (clientId && state.db.clients.some(c => c.id === clientId)) {
+          clientSelect.value = clientId;
+        }
+        if (staffId && state.db.staff.some(st => st.id === staffId)) {
+          staffSelect.value = staffId;
+        }
+        const firstSrv = state.db.services[0];
+        selectedBookingServiceIds = firstSrv ? [firstSrv.id] : [];
+        renderBookingServicesChecklist({ syncTotals: true });
+        if (!firstSrv) {
+          document.getElementById('booking-duration').value = 60;
+          document.getElementById('booking-price').value = 0;
+        }
+        document.getElementById('booking-date').value = date || state.selectedDate;
+        document.getElementById('booking-time').value = time;
+        document.getElementById('booking-comment').value = '';
+        setBookingStatusUI('confirmed');
+        document.getElementById('delete-booking-btn').classList.add('hidden');
+      }
+
+      checkSlotConflict();
+      bookingModal.classList.remove('hidden');
+      TG.setBackButton(true, closeBookingModal);
+    }
+
+    function closeBookingModal() {
+      bookingModal.classList.add('hidden');
+      TG.setBackButton(false);
+      syncShellUI();
+    }
+
+    document.getElementById('toggle-inline-client-btn').addEventListener('click', () => {
+      TG.selection();
+      const box = document.getElementById('inline-new-client-box');
+      const isHidden = box.classList.contains('hidden');
+      box.classList.toggle('hidden', !isHidden);
+      if (isHidden) {
+        document.getElementById('inline-client-name')?.focus();
+      }
+    });
+
+    document.getElementById('booking-services-search')?.addEventListener('input', () => {
+      renderBookingServicesChecklist({ syncTotals: false });
+    });
+
+    document.getElementById('booking-services-checklist')?.addEventListener('click', (e) => {
+      const label = e.target.closest('[data-service-option]');
+      if (!label) return;
+      e.preventDefault();
+      TG.selection();
+      const srvId = label.getAttribute('data-service-option');
+      if (!srvId) return;
+      if (selectedBookingServiceIds.includes(srvId)) {
+        selectedBookingServiceIds = selectedBookingServiceIds.filter(id => id !== srvId);
+      } else {
+        selectedBookingServiceIds.push(srvId);
+      }
+      renderBookingServicesChecklist({ syncTotals: true });
+    });
+
+    ['booking-date', 'booking-time', 'booking-duration', 'booking-staff-select'].forEach(id => {
+      document.getElementById(id).addEventListener('change', checkSlotConflict);
+    });
+
+    document.querySelectorAll('.b-status-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        TG.selection();
+        setBookingStatusUI(btn.getAttribute('data-status-val'));
+        checkSlotConflict();
+      });
+    });
+
+    bookingForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const editId = document.getElementById('booking-edit-id').value;
+      const inlineBoxVisible = !document.getElementById('inline-new-client-box').classList.contains('hidden');
+
+      let clientId = document.getElementById('booking-client-select').value;
+      if (inlineBoxVisible) {
+        const cName = document.getElementById('inline-client-name').value.trim();
+        const cPhone = document.getElementById('inline-client-phone').value.trim();
+        const cTg = document.getElementById('inline-client-tg').value.trim();
+        if (!cName || !cPhone) {
+          TG.notify('error');
+          showToast('Укажите имя и телефон нового клиента', 'error');
+          return;
+        }
+        const newClient = {
+          id: `cl-${Date.now()}`,
+          name: cName,
+          phone: cPhone,
+          tg: cTg,
+          notes: ''
+        };
+        state.db.clients.unshift(newClient);
+        clientId = newClient.id;
+      }
+
+      if (!clientId) {
+        TG.notify('error');
+        showToast('Выберите или создайте клиента', 'error');
+        return;
+      }
+
+      if (selectedBookingServiceIds.length === 0) {
+        TG.notify('error');
+        showToast('Выберите хотя бы одну услугу', 'error');
+        return;
+      }
+
+      const payload = {
+        clientId,
+        serviceIds: [...selectedBookingServiceIds],
+        serviceId: selectedBookingServiceIds[0],
+        staffId: document.getElementById('booking-staff-select').value,
+        date: document.getElementById('booking-date').value || state.selectedDate,
+        time: document.getElementById('booking-time').value || '10:00',
+        duration: Math.max(1, Number(document.getElementById('booking-duration').value) || 60),
+        price: Math.max(0, Number(document.getElementById('booking-price').value) || 0),
+        status: document.getElementById('booking-status').value || 'confirmed',
+        comment: document.getElementById('booking-comment').value.trim()
+      };
+
+      if (editId) {
+        const idx = state.db.bookings.findIndex(b => b.id === editId);
+        if (idx !== -1) {
+          state.db.bookings[idx] = { ...state.db.bookings[idx], ...payload };
+          showToast('Запись обновлена', 'success');
+        }
+      } else {
+        state.db.bookings.push({
+          id: `bk-${Date.now()}`,
+          ...payload
+        });
+        showToast('Запись добавлена в расписание', 'success');
+      }
+
+      state.selectedDate = payload.date;
+      TG.notify('success');
+      closeBookingModal();
+      render();
+    });
+
+    document.getElementById('delete-booking-btn').addEventListener('click', () => {
+      const editId = document.getElementById('booking-edit-id').value;
+      if (!editId) return;
+      state.db.bookings = state.db.bookings.filter(b => b.id !== editId);
+      TG.impact('medium');
+      showToast('Запись удалена', 'info');
+      closeBookingModal();
+      render();
+    });
+
+    document.getElementById('close-booking-modal').addEventListener('click', closeBookingModal);
+    document.getElementById('cancel-booking-btn').addEventListener('click', closeBookingModal);
+    document.getElementById('booking-backdrop').addEventListener('click', closeBookingModal);
+
+    // --- 11. МОДАЛЬНОЕ ОКНО КЛИЕНТА ---
+    const clientModal = document.getElementById('client-modal');
+
+    function openClientModal(client = null) {
+      document.getElementById('client-modal-title').textContent = client ? 'Редактировать клиента' : 'Новый клиент';
+      document.getElementById('client-edit-id').value = client ? client.id : '';
+      document.getElementById('client-name').value = client ? client.name : '';
+      document.getElementById('client-phone').value = client ? client.phone : '';
+      document.getElementById('client-tg').value = client ? (client.tg || '') : '';
+      document.getElementById('client-notes').value = client ? (client.notes || '') : '';
+      clientModal.classList.remove('hidden');
+      TG.setBackButton(true, closeClientModal);
+    }
+
+    function closeClientModal() {
+      clientModal.classList.add('hidden');
+      TG.setBackButton(false);
+      syncShellUI();
+    }
+
+    document.getElementById('client-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const editId = document.getElementById('client-edit-id').value;
+      const name = document.getElementById('client-name').value.trim();
+      const phone = document.getElementById('client-phone').value.trim();
+      const tg = document.getElementById('client-tg').value.trim();
+      const notes = document.getElementById('client-notes').value.trim();
+      if (!name || !phone) return;
+
+      if (editId) {
+        const idx = state.db.clients.findIndex(c => c.id === editId);
+        if (idx !== -1) {
+          state.db.clients[idx] = { ...state.db.clients[idx], name, phone, tg, notes };
+          showToast('Данные клиента обновлены', 'success');
+        }
+      } else {
+        state.db.clients.unshift({
+          id: `cl-${Date.now()}`,
+          name,
+          phone,
+          tg,
+          notes
+        });
+        showToast('Клиент добавлен в базу', 'success');
+      }
+
+      TG.notify('success');
+      closeClientModal();
+      render();
+    });
+
+    document.getElementById('close-client-modal').addEventListener('click', closeClientModal);
+    document.getElementById('cancel-client-btn').addEventListener('click', closeClientModal);
+    document.getElementById('client-backdrop').addEventListener('click', closeClientModal);
+
+    // --- 12. ЭКСПОРТ / ИМПОРТ JSON И СБРОС ДЕМО-ДАННЫХ ---
+    const dataModal = document.getElementById('data-modal');
+
+    function openDataModal() {
+      TG.impact('light');
+      dataModal.classList.remove('hidden');
+      TG.setBackButton(true, closeDataModal);
+    }
+
+    function closeDataModal() {
+      dataModal.classList.add('hidden');
+      TG.setBackButton(false);
+      syncShellUI();
+    }
+
+    document.getElementById('open-data-drawer-btn').addEventListener('click', openDataModal);
+    document.getElementById('close-data-modal').addEventListener('click', closeDataModal);
+    document.getElementById('data-backdrop').addEventListener('click', closeDataModal);
+
+    document.getElementById('export-data-btn').addEventListener('click', () => {
+      try {
+        const json = JSON.stringify(state.db, null, 2);
+        const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `altegioflow-crm-${toLocalISO(0)}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        TG.notify('success');
+        showToast('JSON-файл выгружен', 'success');
+      } catch (_) {
+        showToast('Не удалось скачать файл экспорта', 'error');
+      }
+    });
+
+    document.getElementById('import-data-file').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const imported = JSON.parse(String(ev.target?.result || ''));
+          if (
+            !Array.isArray(imported.bookings) ||
+            !Array.isArray(imported.clients) ||
+            !Array.isArray(imported.services) ||
+            !Array.isArray(imported.staff)
+          ) {
+            throw new Error('Invalid JSON structure');
+          }
+          state.db = imported;
+          DB.save(state.db);
+          TG.notify('success');
+          closeDataModal();
+          showToast('База данных успешно импортирована', 'success');
+          render();
+        } catch (_) {
+          TG.notify('error');
+          showToast('Некорректный формат JSON-файла', 'error');
+        } finally {
+          e.target.value = '';
+        }
+      };
+      reader.readAsText(file, 'utf-8');
+    });
+
+    document.getElementById('reset-demo-data-btn').addEventListener('click', () => {
+      state.db = DB.reset();
+      state.selectedDate = toLocalISO(0);
+      state.staffFilter = 'all';
+      state.statusFilter = 'all';
+      state.selectedClientId = null;
+      TG.notify('success');
+      closeDataModal();
+      showToast('Демо-данные восстановлены', 'success');
+      render();
+    });
+
+    // --- 13. ИНИЦИАЛИЗАЦИЯ ---
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.getAttribute('data-nav')));
+    });
+
+    document.getElementById('top-new-booking-btn').addEventListener('click', () => {
+      TG.impact('medium');
+      openBookingModal({ date: state.selectedDate });
+    });
+
+    document.addEventListener('DOMContentLoaded', () => {
+      TG.init();
+      render();
+    });
+  </script>
+</body>
+</html>
