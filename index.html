@@ -216,10 +216,10 @@
         </div>
 
         <div id="quick-client-fields" class="hidden p-3 rounded-2xl bg-blue-500/10 border border-blue-500/20 space-y-2.5">
-          <div class="text-xs font-semibold text-blue-700 dark:text-blue-300">Быстрое создание клиента</div>
-          <input type="text" id="quick-client-name" placeholder="Имя и фамилия клиента"
+          <div class="text-xs font-semibold text-blue-700 dark:text-blue-300">Быстрое создание клиента (можно без контакта — как Гость)</div>
+          <input type="text" id="quick-client-name" placeholder="Имя клиента (оставьте пустым для «Гость»)"
             class="w-full rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
-          <input type="tel" id="quick-client-phone" placeholder="Телефон (например, +380... или +7...)"
+          <input type="tel" id="quick-client-phone" placeholder="Телефон (необязательно)"
             class="w-full rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
         </div>
 
@@ -424,13 +424,13 @@
       <form id="client-form" class="space-y-3">
         <input type="hidden" id="client-id" />
         <div>
-          <label class="block text-xs font-medium text-tg-hint mb-1">Имя и фамилия</label>
-          <input type="text" id="client-name" required placeholder="Например, Анна Смирнова"
+          <label class="block text-xs font-medium text-tg-hint mb-1">Имя и фамилия (или пусто для «Гость»)</label>
+          <input type="text" id="client-name" placeholder="Гость"
             class="w-full rounded-xl px-3 py-2.5 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
         </div>
         <div>
-          <label class="block text-xs font-medium text-tg-hint mb-1">Телефон (любой формат / код страны)</label>
-          <input type="tel" id="client-phone" required placeholder="+380... или +7..."
+          <label class="block text-xs font-medium text-tg-hint mb-1">Телефон (необязательно)</label>
+          <input type="tel" id="client-phone" placeholder="Без контакта (если не указан)"
             class="w-full rounded-xl px-3 py-2.5 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
         </div>
         <div>
@@ -889,7 +889,13 @@
     }
 
     function getClientById(id) {
-      return state.db.clients.find(c => c.id === id) || { name: 'Клиент удалён', phone: '', tag: '' };
+      if (!id || id === '__guest__') return { id: '__guest__', name: 'Гость', phone: '', tag: '' };
+      const found = state.db.clients.find(c => c.id === id);
+      if (!found) return { name: 'Гость', phone: '', tag: '' };
+      return {
+        ...found,
+        name: String(found.name || '').trim() || 'Гость'
+      };
     }
 
     function getStaffById(id) {
@@ -1229,12 +1235,17 @@
               ${filtered.map(client => {
                 const visits = state.db.bookings.filter(b => b.clientId === client.id && b.status !== 'canceled');
                 const totalSpent = visits.reduce((sum, b) => sum + Number(b.price || 0), 0);
+                const displayName = String(client.name || '').trim() || 'Гость';
+                const hasPhone = Boolean(String(client.phone || '').trim());
                 return `
                   <div data-client-id="${client.id}" class="client-card app-card rounded-2xl p-4 hover:border-blue-500/40 transition cursor-pointer">
                     <div class="flex items-start justify-between gap-2">
                       <div class="min-w-0">
-                        <div class="font-bold text-sm truncate">${escapeHtml(client.name)}</div>
-                        <div class="text-xs text-tg-hint mt-0.5">${escapeHtml(client.phone)}</div>
+                        <div class="flex items-center gap-1.5">
+                          <span class="font-bold text-sm truncate">${escapeHtml(displayName)}</span>
+                          ${!hasPhone ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 shrink-0">Гость</span>` : ''}
+                        </div>
+                        <div class="text-xs text-tg-hint mt-0.5">${hasPhone ? escapeHtml(client.phone) : 'Без контакта'}</div>
                         ${client.tag ? `<div class="inline-block mt-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full bg-blue-500/12 text-blue-600 dark:text-blue-400">${escapeHtml(client.tag)}</div>` : ''}
                       </div>
                       <div class="text-right shrink-0">
@@ -2323,10 +2334,16 @@
       document.getElementById('delete-booking-btn').classList.toggle('hidden', !isEdit);
 
       const clientSelect = document.getElementById('booking-client-select');
-      clientSelect.innerHTML = state.db.clients.length === 0
-        ? `<option value="">Нет клиентов — нажмите «+ Новый»</option>`
-        : state.db.clients.map(c => `<option value="${c.id}">${escapeHtml(c.name)} (${escapeHtml(c.phone)})</option>`).join('');
-      if (initial.clientId) clientSelect.value = initial.clientId;
+      const clientOptions = [
+        `<option value="__guest__">Гость (без контакта)</option>`,
+        ...state.db.clients.map(c => {
+          const cName = String(c.name || '').trim() || 'Гость';
+          const cPhone = String(c.phone || '').trim();
+          return `<option value="${c.id}">${escapeHtml(cName)} (${cPhone ? escapeHtml(cPhone) : 'без контакта'})</option>`;
+        })
+      ];
+      clientSelect.innerHTML = clientOptions.join('');
+      clientSelect.value = initial.clientId || '__guest__';
 
       document.getElementById('quick-client-fields').classList.add('hidden');
       document.getElementById('quick-client-name').value = '';
@@ -2562,16 +2579,22 @@
         e.preventDefault();
 
         let clientId = document.getElementById('booking-client-select').value;
+        const quickFieldsOpen = !document.getElementById('quick-client-fields').classList.contains('hidden');
         const quickName = document.getElementById('quick-client-name').value.trim();
         const quickPhone = document.getElementById('quick-client-phone').value.trim();
-        if (quickName && quickPhone) {
+        if (quickFieldsOpen && (quickName || quickPhone)) {
           clientId = `cl-${Date.now()}`;
-          state.db.clients.push({ id: clientId, name: quickName, phone: quickPhone, tag: '', notes: '' });
+          state.db.clients.push({
+            id: clientId,
+            name: quickName || 'Гость',
+            phone: quickPhone,
+            tag: quickPhone ? '' : 'Гость',
+            notes: ''
+          });
         }
 
         if (!clientId) {
-          showToast('Выберите клиента или создайте нового');
-          return;
+          clientId = '__guest__';
         }
 
         const staffId = document.getElementById('booking-staff-select').value;
@@ -2679,11 +2702,11 @@
       document.getElementById('client-form')?.addEventListener('submit', (e) => {
         e.preventDefault();
         const id = document.getElementById('client-id').value;
-        const name = document.getElementById('client-name').value.trim();
+        const rawName = document.getElementById('client-name').value.trim();
         const phone = document.getElementById('client-phone').value.trim();
-        const tag = document.getElementById('client-tag').value.trim();
+        const name = rawName || 'Гость';
+        const tag = document.getElementById('client-tag').value.trim() || (!phone ? 'Гость' : '');
         const notes = document.getElementById('client-notes').value.trim();
-        if (!name || !phone) return;
 
         if (id) {
           const idx = state.db.clients.findIndex(c => c.id === id);
@@ -2695,7 +2718,7 @@
         saveDatabase(state.db);
         closeClientModal();
         TG.haptic('success');
-        showToast('Клиент сохранён');
+        showToast(phone ? 'Клиент сохранён' : 'Гость сохранён');
         render();
       });
 
