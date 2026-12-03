@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Zenvio — CRM и календарь записи</title>
+  <title>Ysmera — CRM и календарь записи</title>
   <!-- Подключение Telegram WebApp SDK -->
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <!-- Подключение Tailwind CSS -->
@@ -163,19 +163,20 @@
     <!-- Шапка приложения -->
     <header class="app-header sticky top-0 z-30 px-3.5 sm:px-5 py-2.5 flex items-center justify-between gap-2.5 backdrop-blur-md bg-opacity-95">
       <div class="flex items-center gap-2.5 min-w-0">
-        <div class="w-9 h-9 rounded-2xl flex items-center justify-center font-bold text-sm shrink-0 shadow-sm"
+        <div id="brand-logo-badge"
+             class="w-9 h-9 rounded-2xl flex items-center justify-center font-bold text-sm shrink-0 shadow-sm"
              style="background-color: var(--tg-theme-button-color); color: var(--tg-theme-button-text-color);">
           AF
         </div>
         <div class="min-w-0">
           <div class="flex items-center gap-2">
-            <h1 class="text-sm sm:text-base font-bold tracking-tight truncate">Zenvio CRM</h1>
+            <h1 id="brand-title-text" class="text-sm sm:text-base font-bold tracking-tight truncate">Ysmera CRM</h1>
             <span id="env-pill" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-tg-bg text-tg-hint border border-black/5 dark:border-white/10 shrink-0">
               Web
             </span>
           </div>
           <p id="manager-subtitle" class="text-[11px] text-tg-subtitle truncate">
-            Журнал записей, клиенты и выручка
+            Режим браузера • Автосохранение
           </p>
         </div>
       </div>
@@ -335,7 +336,7 @@
                 <label class="block text-xs font-semibold text-tg-subtitle mb-1">Время *</label>
                 <select id="booking-time" required
                         class="w-full px-2.5 py-2 rounded-xl bg-tg-bg text-xs font-medium border border-black/10 dark:border-white/10 focus:outline-none">
-                  <!-- Слоты 09:00 - 20:30 с шагом 30 мин -->
+                  <!-- Слоты заполняются динамически -->
                 </select>
               </div>
 
@@ -441,6 +442,11 @@
                         class="w-full px-3.5 py-2.5 rounded-xl bg-tg-bg text-xs border border-black/10 dark:border-white/10 focus:outline-none resize-none"></textarea>
             </div>
             <div class="flex items-center justify-end gap-2 pt-1">
+              <button id="delete-client-btn" type="button"
+                      class="hidden mr-auto px-3.5 py-2.5 rounded-xl text-xs font-semibold active:scale-95 transition-transform"
+                      style="color: var(--tg-theme-destructive-text-color); background-color: rgba(220, 38, 38, 0.1);">
+                Удалить клиента
+              </button>
               <button id="cancel-client-btn" type="button" class="px-4 py-2.5 rounded-xl text-xs font-semibold bg-tg-bg">Отмена</button>
               <button type="submit" class="px-5 py-2.5 rounded-xl text-xs font-semibold shadow-sm"
                       style="background-color: var(--tg-theme-button-color); color: var(--tg-theme-button-text-color);">
@@ -452,22 +458,81 @@
       </div>
     </div>
 
-    <!-- МОДАЛЬНОЕ ОКНО: УПРАВЛЕНИЕ ДАННЫМИ (ЭКСПОРТ / ИМПОРТ / СБРОС) -->
+    <!-- МОДАЛЬНОЕ ОКНО: УПРАВЛЕНИЕ ДАННЫМИ И НАСТРОЙКИ ШАПКИ -->
     <div id="data-modal" class="fixed inset-0 z-40 hidden">
       <div id="data-backdrop" class="fixed inset-0 bg-black/50 backdrop-blur-[2px] modal-backdrop"></div>
       <div class="fixed inset-x-0 bottom-0 sm:inset-0 sm:flex sm:items-center sm:justify-center z-10 pointer-events-none">
-        <div class="app-card w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 pointer-events-auto modal-sheet space-y-3">
+        <div class="app-card w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 pointer-events-auto modal-sheet space-y-3.5 max-h-[90vh] overflow-y-auto">
           <div class="w-10 h-1 rounded-full bg-black/15 dark:bg-white/20 mx-auto mb-2 sm:hidden"></div>
           <div class="flex items-center justify-between">
-            <h3 class="text-base font-bold">Резервная копия и настройки</h3>
+            <h3 class="text-base font-bold">Настройки шапки и резервная копия</h3>
             <button id="close-data-modal" type="button" class="p-1.5 rounded-xl text-tg-hint">
               <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
               </svg>
             </button>
           </div>
+
+          <!-- Настройка верхней шапки -->
+          <form id="header-settings-form" class="p-3.5 rounded-2xl bg-tg-bg border border-black/10 dark:border-white/10 space-y-2.5">
+            <div class="text-xs font-bold">Оформление верхней шапки</div>
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <label class="block text-[10px] text-tg-hint mb-0.5">Логотип (1–3 симв.)</label>
+                <input id="cfg-brand-logo" type="text" maxlength="3" placeholder="AF"
+                       class="w-full px-2.5 py-1.5 rounded-xl app-card text-xs font-bold text-center focus:outline-none" />
+              </div>
+              <div class="col-span-2">
+                <label class="block text-[10px] text-tg-hint mb-0.5">Название проекта / студии</label>
+                <input id="cfg-brand-title" type="text" maxlength="40" placeholder="Ysmera CRM"
+                       class="w-full px-2.5 py-1.5 rounded-xl app-card text-xs font-semibold focus:outline-none" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-[10px] text-tg-hint mb-0.5">Подстрока под названием (оставьте пустым для статуса по умолчанию)</label>
+              <input id="cfg-brand-subtitle" type="text" maxlength="70" placeholder="Режим браузера • Автосохранение"
+                     class="w-full px-2.5 py-1.5 rounded-xl app-card text-xs focus:outline-none" />
+            </div>
+            <div class="flex items-center justify-between gap-2 pt-0.5">
+              <label class="flex items-center gap-2 text-xs text-tg-subtitle cursor-pointer select-none">
+                <input id="cfg-show-env-pill" type="checkbox" class="rounded accent-blue-500" />
+                <span>Показывать бейдж Web / Telegram</span>
+              </label>
+              <button type="submit"
+                      class="px-3.5 py-1.5 rounded-xl text-xs font-semibold active:scale-95 transition-transform"
+                      style="background-color: var(--tg-theme-button-color); color: var(--tg-theme-button-text-color);">
+                Применить
+              </button>
+            </div>
+          </form>
+
+          <!-- Настройка режима работы календаря (час начала и час окончания) -->
+          <form id="hours-settings-form" class="p-3.5 rounded-2xl bg-tg-bg border border-black/10 dark:border-white/10 space-y-2.5">
+            <div class="text-xs font-bold">Режим работы календаря</div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[10px] text-tg-hint mb-0.5">Начало работы (час, 0–22)</label>
+                <input id="cfg-work-start" type="number" min="0" max="22" step="1" value="8"
+                       class="w-full px-2.5 py-1.5 rounded-xl app-card text-xs font-bold focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-tg-hint mb-0.5">Конец работы (час, 1–24)</label>
+                <input id="cfg-work-end" type="number" min="1" max="24" step="1" value="22"
+                       class="w-full px-2.5 py-1.5 rounded-xl app-card text-xs font-bold focus:outline-none" />
+              </div>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] text-tg-hint">Например, 08:00 – 22:00</span>
+              <button type="submit"
+                      class="px-3.5 py-1.5 rounded-xl text-xs font-semibold active:scale-95 transition-transform"
+                      style="background-color: var(--tg-theme-button-color); color: var(--tg-theme-button-text-color);">
+                Сохранить часы
+              </button>
+            </div>
+          </form>
+
           <p class="text-xs text-tg-subtitle leading-relaxed">
-            Записи, клиенты, услуги и специалисты хранятся в <code>localStorage</code>. Вы можете выгрузить JSON, импортировать базу или вернуть демо-данные.
+            Записи, клиенты, услуги, специалисты и настройки шапки хранятся в <code>localStorage</code>. Вы можете выгрузить JSON, импортировать базу или очистить/загрузить демо-данные.
           </p>
 
           <button id="export-data-btn" type="button"
@@ -496,11 +561,22 @@
                   class="w-full p-3.5 rounded-2xl text-left flex items-center justify-between active:scale-[0.99] transition-transform"
                   style="background-color: rgba(220, 38, 38, 0.09);">
             <div>
-              <div class="text-sm font-semibold" style="color: var(--tg-theme-destructive-text-color);">Сбросить демо-данные</div>
-              <div class="text-xs text-tg-subtitle">Восстановить исходные записи, клиентов и услуги</div>
+              <div class="text-sm font-semibold" style="color: var(--tg-theme-destructive-text-color);">Очистить базу (сделать пустой)</div>
+              <div class="text-xs text-tg-subtitle">Удалить записи, клиентов и услуги для старта с нуля</div>
             </div>
             <svg class="w-5 h-5" style="color: var(--tg-theme-destructive-text-color);" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+            </svg>
+          </button>
+
+          <button id="load-demo-data-btn" type="button"
+                  class="w-full p-3.5 rounded-2xl bg-tg-bg text-left flex items-center justify-between active:scale-[0.99] transition-transform">
+            <div>
+              <div class="text-sm font-semibold text-tg-link">Загрузить демо-данные</div>
+              <div class="text-xs text-tg-subtitle">Добавить примеры клиентов, услуг и записей</div>
+            </div>
+            <svg class="w-5 h-5 text-tg-link" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
             </svg>
           </button>
         </div>
@@ -515,9 +591,22 @@
      */
 
     const STORAGE_KEY = 'altegio_flow_crm_v1';
-    const START_HOUR = 9; // Начало сетки: 09:00
-    const END_HOUR = 21;  // Конец сетки: 21:00
+    const DEFAULT_START_HOUR = 8;  // Начало сетки по умолчанию: 08:00
+    const DEFAULT_END_HOUR = 22;   // Конец сетки по умолчанию: 22:00
     const PX_PER_MINUTE = 1.65; // Масштаб шкалы времени
+
+    function getWorkHours() {
+      const wh = state?.db?.workHours || {};
+      let startHour = Number.isInteger(wh.startHour) ? wh.startHour : Number(wh.startHour);
+      let endHour = Number.isInteger(wh.endHour) ? wh.endHour : Number(wh.endHour);
+
+      if (Number.isNaN(startHour) || startHour < 0 || startHour > 22) startHour = DEFAULT_START_HOUR;
+      if (Number.isNaN(endHour) || endHour < 1 || endHour > 24) endHour = DEFAULT_END_HOUR;
+      if (endHour <= startHour) {
+        endHour = Math.min(24, startHour + 12);
+      }
+      return { startHour, endHour };
+    }
 
     // --- 1. TELEGRAM WEBAPP SDK BRIDGE ---
     const TG = (() => {
@@ -783,12 +872,42 @@
 
     const STAFF_COLORS = ['#2563eb', '#0d9488', '#9333ea', '#e11d48', '#ea580c'];
 
+    function createDefaultHeaderConfig() {
+      return {
+        logo: 'AF',
+        title: 'Ysmera CRM',
+        subtitle: '',
+        showEnvPill: true
+      };
+    }
+
+    function createEmptyDatabase() {
+      return {
+        headerConfig: createDefaultHeaderConfig(),
+        workHours: {
+          startHour: DEFAULT_START_HOUR,
+          endHour: DEFAULT_END_HOUR
+        },
+        staff: [
+          { id: 'st-1', name: 'Основной специалист', role: 'Специалист', color: '#8b5cf6' }
+        ],
+        services: [],
+        clients: [],
+        bookings: []
+      };
+    }
+
     function createDemoDatabase() {
       const today = toLocalISO(0);
       const tomorrow = toLocalISO(1);
       const yesterday = toLocalISO(-1);
 
       return {
+        headerConfig: createDefaultHeaderConfig(),
+        workHours: {
+          startHour: DEFAULT_START_HOUR,
+          endHour: DEFAULT_END_HOUR
+        },
         staff: [
           { id: 'st-1', name: 'Анна Соколова', role: 'Топ-стилист • Окрашивание и уход', color: '#8b5cf6' },
           { id: 'st-2', name: 'Михаил Орлов', role: 'Барбер • Мужские стрижки и борода', color: '#06b6d4' },
@@ -859,18 +978,6 @@
             comment: 'Фейд от 0.5 мм (00:50).'
           },
           {
-            id: 'bk-2',
-            date: today,
-            time: '11:30',
-            duration: 60,
-            price: 2400,
-            status: 'completed',
-            clientId: 'cl-2',
-            serviceId: 'srv-3',
-            staffId: 'st-2',
-            comment: 'Фейд от 0.5 мм.'
-          },
-          {
             id: 'bk-3',
             date: today,
             time: '14:00',
@@ -935,13 +1042,35 @@
     }
 
     const DB = (() => {
+      function normalizeData(parsed) {
+        const defaults = createDefaultHeaderConfig();
+        const wh = parsed?.workHours || {};
+        let startHour = Number(wh.startHour);
+        let endHour = Number(wh.endHour);
+        if (Number.isNaN(startHour) || startHour < 0 || startHour > 22) startHour = DEFAULT_START_HOUR;
+        if (Number.isNaN(endHour) || endHour < 1 || endHour > 24) endHour = DEFAULT_END_HOUR;
+        if (endHour <= startHour) endHour = Math.min(24, startHour + 12);
+
+        return {
+          ...parsed,
+          headerConfig: {
+            ...defaults,
+            ...(parsed.headerConfig || {})
+          },
+          workHours: {
+            startHour,
+            endHour
+          }
+        };
+      }
+
       function load() {
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
           if (!raw) {
-            const demo = createDemoDatabase();
-            save(demo);
-            return demo;
+            const emptyDb = createEmptyDatabase();
+            save(emptyDb);
+            return emptyDb;
           }
           const parsed = JSON.parse(raw);
           if (
@@ -952,12 +1081,12 @@
           ) {
             throw new Error('Malformed CRM data');
           }
-          return parsed;
+          return normalizeData(parsed);
         } catch (err) {
-          console.warn('Fallback to demo data:', err);
-          const demo = createDemoDatabase();
-          save(demo);
-          return demo;
+          console.warn('Fallback to empty data:', err);
+          const emptyDb = createEmptyDatabase();
+          save(emptyDb);
+          return emptyDb;
         }
       }
 
@@ -970,25 +1099,31 @@
         }
       }
 
-      function reset() {
+      function clearAll() {
+        const emptyDb = createEmptyDatabase();
+        save(emptyDb);
+        return emptyDb;
+      }
+
+      function loadDemo() {
         const demo = createDemoDatabase();
         save(demo);
         return demo;
       }
 
-      return { load, save, reset };
+      return { load, save, clearAll, loadDemo, normalizeData };
     })();
 
     // --- 4. СОСТОЯНИЕ ПРИЛОЖЕНИЯ ---
     const state = {
-      activeTab: 'calendar', // 'calendar' | 'clients' | 'catalog' | 'analytics'
+      activeTab: 'calendar',
       selectedDate: toLocalISO(0),
       staffFilter: 'all',
       statusFilter: 'all',
       clientSearch: '',
       selectedClientId: null,
-      catalogTab: 'services', // 'services' | 'staff'
-      analyticsPeriod: 'all', // 'day' | 'week' | 'all'
+      catalogTab: 'services',
+      analyticsPeriod: 'all',
       db: DB.load()
     };
 
@@ -1003,8 +1138,20 @@
     // --- 5. ОБНОВЛЕНИЕ НАВИГАЦИИ И ШАПКИ ---
     function syncShellUI() {
       const user = TG.getUser();
-      document.getElementById('env-pill').textContent = user.inTelegram ? 'Telegram' : 'Web';
-      document.getElementById('manager-subtitle').textContent = user.label;
+      const cfg = state.db.headerConfig || createDefaultHeaderConfig();
+      const titleText = (cfg.title || 'Ysmera CRM').trim();
+      const logoText = (cfg.logo || 'AF').trim().toUpperCase().slice(0, 3) || 'AF';
+      const subtitleText = (cfg.subtitle || '').trim() || user.label;
+
+      document.title = titleText;
+      document.getElementById('brand-logo-badge').textContent = logoText;
+      document.getElementById('brand-title-text').textContent = titleText;
+
+      const envPill = document.getElementById('env-pill');
+      envPill.textContent = user.inTelegram ? 'Telegram' : 'Web';
+      envPill.classList.toggle('hidden', cfg.showEnvPill === false);
+
+      document.getElementById('manager-subtitle').textContent = subtitleText;
 
       document.querySelectorAll('.nav-btn').forEach(btn => {
         const navKey = btn.getAttribute('data-nav');
@@ -1049,6 +1196,7 @@
     // --- 6. ВКЛАДКА 1: КАЛЕНДАРЬ / ЗАПИСИ ---
     function renderCalendarView(container) {
       const { clientsById, servicesById, staffById } = getLookupMaps();
+      const { startHour, endHour } = getWorkHours();
       const dayBookings = state.db.bookings.filter(b => b.date === state.selectedDate);
 
       const filteredBookings = dayBookings.filter(b => {
@@ -1061,7 +1209,6 @@
         .filter(b => b.status === 'confirmed' || b.status === 'completed')
         .reduce((acc, b) => acc + (Number(b.price) || 0), 0);
 
-      // Быстрые даты недели вокруг выбранной даты
       const quickDays = [-1, 0, 1, 2, 3, 4].map(offset => {
         const iso = shiftISO(state.selectedDate, offset);
         const [y, m, d] = iso.split('-').map(Number);
@@ -1076,13 +1223,12 @@
       });
 
       const hoursList = [];
-      for (let h = START_HOUR; h <= END_HOUR; h++) {
+      for (let h = startHour; h <= endHour; h++) {
         hoursList.push(`${String(h).padStart(2, '0')}:00`);
       }
-      const totalGridHeight = (END_HOUR - START_HOUR) * 60 * PX_PER_MINUTE;
+      const totalGridHeight = (endHour - startHour) * 60 * PX_PER_MINUTE;
 
       container.innerHTML = `
-        <!-- Панель выбора даты и навигации по дням -->
         <section class="app-card rounded-3xl p-3.5 space-y-3">
           <div class="flex items-center justify-between gap-2 flex-wrap">
             <div class="flex items-center gap-1.5">
@@ -1119,7 +1265,6 @@
             </div>
           </div>
 
-          <!-- Горизонтальная лента дней с индикатором количества записей -->
           <div class="grid grid-cols-6 gap-1.5">
             ${quickDays.map(qd => {
               const isSelected = qd.iso === state.selectedDate;
@@ -1140,7 +1285,6 @@
           </div>
         </section>
 
-        <!-- Фильтры по мастерам и статусам записей -->
         <section class="space-y-2">
           <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
             <button type="button" data-staff-filter="all"
@@ -1188,18 +1332,16 @@
           </div>
         </section>
 
-        <!-- Временная сетка расписания с 09:00 до 21:00 -->
         <section class="app-card rounded-3xl p-3 sm:p-4">
           <div class="flex items-center justify-between mb-3">
             <div>
-              <h2 class="text-sm font-bold">Расписание дня</h2>
+              <h2 class="text-sm font-bold">Расписание дня (${String(startHour).padStart(2, '0')}:00 – ${String(endHour).padStart(2, '0')}:00)</h2>
               <p class="text-[11px] text-tg-hint">Нажмите на свободный слот, чтобы создать запись, или на карточку для редактирования</p>
             </div>
             <span class="text-xs font-bold text-emerald-600 dark:text-emerald-400">${formatMoney(activeDayRevenue)}</span>
           </div>
 
           <div class="flex gap-2">
-            <!-- Левая шкала часов -->
             <div class="w-12 shrink-0 relative select-none" style="height: ${totalGridHeight}px;">
               ${hoursList.map((hr, idx) => `
                 <div class="text-[11px] font-medium text-tg-hint -translate-y-2"
@@ -1209,16 +1351,13 @@
               `).join('')}
             </div>
 
-            <!-- Правое поле слотов и карточек записей -->
             <div id="schedule-timeline" class="timeline-canvas flex-1 rounded-2xl border border-black/5 dark:border-white/10 relative overflow-hidden"
                  style="height: ${totalGridHeight}px;">
-              <!-- Кликабельные слоты каждые 30 минут для быстрой записи -->
               ${buildHalfHourSlots()}
 
-              <!-- Карточки записей -->
               ${filteredBookings.map(bk => {
                 const startMin = timeToMinutes(bk.time);
-                const topPx = Math.max(0, (startMin - START_HOUR * 60) * PX_PER_MINUTE);
+                const topPx = Math.max(0, (startMin - startHour * 60) * PX_PER_MINUTE);
                 const durationMins = Math.max(15, Number(bk.duration) || 60);
                 const heightPx = Math.max(46, durationMins * PX_PER_MINUTE - 3);
                 const client = clientsById[bk.clientId] || { name: 'Клиент', phone: '' };
@@ -1274,9 +1413,10 @@
     }
 
     function buildHalfHourSlots() {
+      const { startHour, endHour } = getWorkHours();
       const slots = [];
-      const startTotal = START_HOUR * 60;
-      const endTotal = END_HOUR * 60;
+      const startTotal = startHour * 60;
+      const endTotal = endHour * 60;
       for (let mins = startTotal; mins < endTotal; mins += 30) {
         const topPx = (mins - startTotal) * PX_PER_MINUTE;
         const heightPx = 30 * PX_PER_MINUTE;
@@ -1638,7 +1778,6 @@
                      class="w-full px-3 py-2 rounded-xl bg-tg-bg text-xs font-medium border border-black/10 dark:border-white/10 focus:outline-none" />
             </div>
 
-            <!-- Поминутная настройка длительности ЧЧ:ММ + пресеты -->
             <div class="p-3 rounded-2xl bg-tg-bg border border-black/10 dark:border-white/10 space-y-2.5">
               <div class="flex items-center justify-between gap-2 flex-wrap">
                 <label class="text-xs font-semibold text-tg-subtitle">Длительность (ЧЧ:ММ, поминутно)</label>
@@ -1951,6 +2090,7 @@
     // --- 9. ВКЛАДКА 4: АНАЛИТИКА И ФИНАНСЫ ---
     function renderAnalyticsView(container) {
       const { servicesById, staffById } = getLookupMaps();
+      const { startHour, endHour } = getWorkHours();
       const today = toLocalISO(0);
       const weekAgo = shiftISO(today, -7);
 
@@ -1971,7 +2111,7 @@
         : state.analyticsPeriod === 'week'
           ? 7
           : Math.max(1, new Set(state.db.bookings.map(b => b.date)).size);
-      const capacityMins = Math.max(60, state.db.staff.length * (END_HOUR - START_HOUR) * 60 * daysInPeriod);
+      const capacityMins = Math.max(60, state.db.staff.length * (endHour - startHour) * 60 * daysInPeriod);
       const loadPercent = Math.min(100, Math.round((totalBookedMins / capacityMins) * 100));
 
       const staffTotals = {};
@@ -1990,7 +2130,6 @@
           share: revenue > 0 ? Math.round((item.sum / revenue) * 100) : 0
         }));
 
-      // Разбивка по услугам (поддержка множественного выбора serviceIds)
       const serviceTotals = {};
       validBookings.forEach(b => {
         const sIds = getBookingServiceIds(b);
@@ -2113,18 +2252,27 @@
       });
     }
 
-    // --- 10. МОДАЛЬНОЕ ОКНО ЗАПИСИ (СОЗДАНИЕ / РЕДАКТИРОВАНИЕ / ПРОВЕРКА ПЕРЕСЕЧЕНИЙ) ---
+    // --- 10. МОДАЛЬНОЕ ОКНО ЗАПИСИ ---
     const bookingModal = document.getElementById('booking-modal');
     const bookingForm = document.getElementById('booking-form');
     let selectedBookingServiceIds = [];
 
-    function populateBookingTimeOptions() {
+    function populateBookingTimeOptions(selectedTime = null) {
+      const { startHour, endHour } = getWorkHours();
       const select = document.getElementById('booking-time');
       const opts = [];
-      for (let m = START_HOUR * 60; m <= (END_HOUR - 1) * 60 + 30; m += 30) {
+      const startTotal = startHour * 60;
+      const lastSlot = Math.max(startTotal, (endHour - 1) * 60 + 30);
+
+      for (let m = startTotal; m <= lastSlot; m += 30) {
         const lbl = minutesToTime(m);
         opts.push(`<option value="${lbl}">${lbl}</option>`);
       }
+
+      if (selectedTime && !opts.some(o => o.includes(`value="${selectedTime}"`))) {
+        opts.unshift(`<option value="${escapeHtml(selectedTime)}">${escapeHtml(selectedTime)}</option>`);
+      }
+
       select.innerHTML = opts.join('');
     }
 
@@ -2242,13 +2390,17 @@
       }
     }
 
-    function openBookingModal({ booking = null, date = null, time = '10:00', clientId = null, staffId = null } = {}) {
-      populateBookingTimeOptions();
+    function openBookingModal({ booking = null, date = null, time = null, clientId = null, staffId = null } = {}) {
+      const { startHour } = getWorkHours();
+      const defaultTime = time || `${String(startHour).padStart(2, '0')}:00`;
+      populateBookingTimeOptions(booking ? booking.time : defaultTime);
 
       const clientSelect = document.getElementById('booking-client-select');
-      clientSelect.innerHTML = state.db.clients
-        .map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)} (${escapeHtml(c.phone)})</option>`)
-        .join('');
+      clientSelect.innerHTML = state.db.clients.length > 0
+        ? state.db.clients
+            .map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)} (${escapeHtml(c.phone)})</option>`)
+            .join('')
+        : `<option value="">Нет клиентов — создайте ниже</option>`;
 
       const staffSelect = document.getElementById('booking-staff-select');
       staffSelect.innerHTML = state.db.staff
@@ -2258,7 +2410,8 @@
       const searchInput = document.getElementById('booking-services-search');
       if (searchInput) searchInput.value = '';
 
-      document.getElementById('inline-new-client-box').classList.add('hidden');
+      const hasClients = state.db.clients.length > 0;
+      document.getElementById('inline-new-client-box').classList.toggle('hidden', hasClients);
       document.getElementById('inline-client-name').value = '';
       document.getElementById('inline-client-phone').value = '';
       document.getElementById('inline-client-tg').value = '';
@@ -2271,7 +2424,7 @@
         selectedBookingServiceIds = getBookingServiceIds(booking);
         renderBookingServicesChecklist({ syncTotals: false });
         document.getElementById('booking-date').value = booking.date || state.selectedDate;
-        document.getElementById('booking-time').value = booking.time || '10:00';
+        document.getElementById('booking-time').value = booking.time || defaultTime;
         document.getElementById('booking-duration').value = booking.duration || 60;
         document.getElementById('booking-price').value = booking.price ?? 0;
         document.getElementById('booking-comment').value = booking.comment || '';
@@ -2294,7 +2447,7 @@
           document.getElementById('booking-price').value = 0;
         }
         document.getElementById('booking-date').value = date || state.selectedDate;
-        document.getElementById('booking-time').value = time;
+        document.getElementById('booking-time').value = defaultTime;
         document.getElementById('booking-comment').value = '';
         setBookingStatusUI('confirmed');
         document.getElementById('delete-booking-btn').classList.add('hidden');
@@ -2447,6 +2600,7 @@
       document.getElementById('client-phone').value = client ? client.phone : '';
       document.getElementById('client-tg').value = client ? (client.tg || '') : '';
       document.getElementById('client-notes').value = client ? (client.notes || '') : '';
+      document.getElementById('delete-client-btn').classList.toggle('hidden', !client);
       clientModal.classList.remove('hidden');
       TG.setBackButton(true, closeClientModal);
     }
@@ -2456,6 +2610,18 @@
       TG.setBackButton(false);
       syncShellUI();
     }
+
+    document.getElementById('delete-client-btn').addEventListener('click', () => {
+      const editId = document.getElementById('client-edit-id').value;
+      if (!editId) return;
+      state.db.clients = state.db.clients.filter(c => c.id !== editId);
+      state.db.bookings = state.db.bookings.filter(b => b.clientId !== editId);
+      if (state.selectedClientId === editId) state.selectedClientId = null;
+      TG.impact('medium');
+      showToast('Клиент и его записи удалены', 'info');
+      closeClientModal();
+      render();
+    });
 
     document.getElementById('client-form').addEventListener('submit', (e) => {
       e.preventDefault();
@@ -2492,11 +2658,23 @@
     document.getElementById('cancel-client-btn').addEventListener('click', closeClientModal);
     document.getElementById('client-backdrop').addEventListener('click', closeClientModal);
 
-    // --- 12. ЭКСПОРТ / ИМПОРТ JSON И СБРОС ДЕМО-ДАННЫХ ---
+    // --- 12. НАСТРОЙКИ ШАПКИ, ЭКСПОРТ / ИМПОРТ JSON И СБРОС ДЕМО-ДАННЫХ ---
     const dataModal = document.getElementById('data-modal');
+
+    function populateHeaderSettingsForm() {
+      const cfg = state.db.headerConfig || createDefaultHeaderConfig();
+      const wh = getWorkHours();
+      document.getElementById('cfg-brand-logo').value = cfg.logo || 'AF';
+      document.getElementById('cfg-brand-title').value = cfg.title || 'Ysmera CRM';
+      document.getElementById('cfg-brand-subtitle').value = cfg.subtitle || '';
+      document.getElementById('cfg-show-env-pill').checked = cfg.showEnvPill !== false;
+      document.getElementById('cfg-work-start').value = String(wh.startHour);
+      document.getElementById('cfg-work-end').value = String(wh.endHour);
+    }
 
     function openDataModal() {
       TG.impact('light');
+      populateHeaderSettingsForm();
       dataModal.classList.remove('hidden');
       TG.setBackButton(true, closeDataModal);
     }
@@ -2511,22 +2689,58 @@
     document.getElementById('close-data-modal').addEventListener('click', closeDataModal);
     document.getElementById('data-backdrop').addEventListener('click', closeDataModal);
 
+    document.getElementById('header-settings-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const logo = document.getElementById('cfg-brand-logo').value.trim().toUpperCase().slice(0, 3) || 'AF';
+      const title = document.getElementById('cfg-brand-title').value.trim() || 'Ysmera CRM';
+      const subtitle = document.getElementById('cfg-brand-subtitle').value.trim();
+      const showEnvPill = document.getElementById('cfg-show-env-pill').checked;
+
+      state.db.headerConfig = { logo, title, subtitle, showEnvPill };
+      DB.save(state.db);
+      syncShellUI();
+      TG.notify('success');
+      showToast('Шапка обновлена', 'success');
+    });
+
+    document.getElementById('hours-settings-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      let startHour = Number(document.getElementById('cfg-work-start').value);
+      let endHour = Number(document.getElementById('cfg-work-end').value);
+
+      if (Number.isNaN(startHour) || startHour < 0) startHour = 0;
+      if (startHour > 22) startHour = 22;
+      if (Number.isNaN(endHour) || endHour < 1) endHour = 1;
+      if (endHour > 24) endHour = 24;
+
+      if (endHour <= startHour) {
+        TG.notify('error');
+        showToast('Час окончания должен быть больше часа начала', 'error');
+        return;
+      }
+
+      state.db.workHours = { startHour, endHour };
+      DB.save(state.db);
+      TG.notify('success');
+      showToast(`Режим работы сохранен: ${String(startHour).padStart(2, '0')}:00 – ${String(endHour).padStart(2, '0')}:00`, 'success');
+      render();
+    });
+
     document.getElementById('export-data-btn').addEventListener('click', () => {
       try {
-        const json = JSON.stringify(state.db, null, 2);
-        const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+        const blob = new Blob([JSON.stringify(state.db, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `altegioflow-crm-${toLocalISO(0)}.json`;
+        a.download = `altegio-crm-backup-${toLocalISO(0)}.json`;
         document.body.appendChild(a);
         a.click();
-        document.body.removeChild(a);
+        a.remove();
         URL.revokeObjectURL(url);
         TG.notify('success');
-        showToast('JSON-файл выгружен', 'success');
-      } catch (_) {
-        showToast('Не удалось скачать файл экспорта', 'error');
+        showToast('Резервная копия JSON скачана', 'success');
+      } catch (err) {
+        showToast('Не удалось выгрузить JSON', 'error');
       }
     });
 
@@ -2534,42 +2748,53 @@
       const file = e.target.files?.[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = (ev) => {
+      reader.onload = () => {
         try {
-          const imported = JSON.parse(String(ev.target?.result || ''));
+          const parsed = JSON.parse(String(reader.result || ''));
           if (
-            !Array.isArray(imported.bookings) ||
-            !Array.isArray(imported.clients) ||
-            !Array.isArray(imported.services) ||
-            !Array.isArray(imported.staff)
+            !Array.isArray(parsed.bookings) ||
+            !Array.isArray(parsed.clients) ||
+            !Array.isArray(parsed.services) ||
+            !Array.isArray(parsed.staff)
           ) {
-            throw new Error('Invalid JSON structure');
+            throw new Error('Invalid format');
           }
-          state.db = imported;
+          state.db = DB.normalizeData(parsed);
           DB.save(state.db);
           TG.notify('success');
           closeDataModal();
-          showToast('База данных успешно импортирована', 'success');
+          showToast('База успешно импортирована', 'success');
           render();
         } catch (_) {
           TG.notify('error');
-          showToast('Некорректный формат JSON-файла', 'error');
-        } finally {
-          e.target.value = '';
+          showToast('Неверный формат JSON-файла', 'error');
         }
+        e.target.value = '';
       };
-      reader.readAsText(file, 'utf-8');
+      reader.readAsText(file);
     });
 
     document.getElementById('reset-demo-data-btn').addEventListener('click', () => {
-      state.db = DB.reset();
+      state.db = DB.clearAll();
       state.selectedDate = toLocalISO(0);
       state.staffFilter = 'all';
       state.statusFilter = 'all';
       state.selectedClientId = null;
       TG.notify('success');
       closeDataModal();
-      showToast('Демо-данные восстановлены', 'success');
+      showToast('База очищена — чистый старт', 'success');
+      render();
+    });
+
+    document.getElementById('load-demo-data-btn').addEventListener('click', () => {
+      state.db = DB.loadDemo();
+      state.selectedDate = toLocalISO(0);
+      state.staffFilter = 'all';
+      state.statusFilter = 'all';
+      state.selectedClientId = null;
+      TG.notify('success');
+      closeDataModal();
+      showToast('Демо-данные загружены', 'success');
       render();
     });
 
