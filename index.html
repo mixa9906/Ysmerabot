@@ -215,12 +215,25 @@
           </div>
         </div>
 
+        <!-- Быстрая панель связи с клиентом (копировать номер, позвонить, соцсети) -->
+        <div id="booking-client-contact-bar" class="hidden p-3 rounded-2xl bg-tg-bg border border-black/10 dark:border-white/10 space-y-2"></div>
+
         <div id="quick-client-fields" class="hidden p-3 rounded-2xl bg-blue-500/10 border border-blue-500/20 space-y-2.5">
-          <div class="text-xs font-semibold text-blue-700 dark:text-blue-300">Быстрое создание клиента (можно без контакта — как Гость)</div>
+          <div class="text-xs font-semibold text-blue-700 dark:text-blue-300">Быстрое создание клиента (контакты не обязательны)</div>
           <input type="text" id="quick-client-name" placeholder="Имя клиента (оставьте пустым для «Гость»)"
             class="w-full rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
           <input type="tel" id="quick-client-phone" placeholder="Телефон (необязательно)"
             class="w-full rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
+          <div class="grid grid-cols-2 gap-2">
+            <input type="text" id="quick-client-instagram" placeholder="Instagram (@ник)"
+              class="w-full rounded-xl px-3 py-2 text-xs bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
+            <input type="text" id="quick-client-telegram" placeholder="Telegram (@ник)"
+              class="w-full rounded-xl px-3 py-2 text-xs bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
+            <input type="text" id="quick-client-whatsapp" placeholder="WhatsApp (номер)"
+              class="w-full rounded-xl px-3 py-2 text-xs bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
+            <input type="text" id="quick-client-viber" placeholder="Viber (номер)"
+              class="w-full rounded-xl px-3 py-2 text-xs bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
+          </div>
         </div>
 
         <div>
@@ -433,10 +446,34 @@
           <input type="tel" id="client-phone" placeholder="Без контакта (если не указан)"
             class="w-full rounded-xl px-3 py-2.5 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
         </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-medium text-tg-hint mb-1">Instagram (необязательно)</label>
+            <input type="text" id="client-instagram" placeholder="@username или ссылка"
+              class="w-full rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-tg-hint mb-1">Telegram (необязательно)</label>
+            <input type="text" id="client-telegram" placeholder="@username"
+              class="w-full rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-tg-hint mb-1">WhatsApp (необязательно)</label>
+            <input type="text" id="client-whatsapp" placeholder="+380... или номер"
+              class="w-full rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-tg-hint mb-1">Viber (необязательно)</label>
+            <input type="text" id="client-viber" placeholder="+380... или номер"
+              class="w-full rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
+          </div>
+        </div>
+
         <div>
-          <label class="block text-xs font-medium text-tg-hint mb-1">Telegram / заметка</label>
-          <input type="text" id="client-tag" placeholder="@username или постоянный клиент"
-            class="w-full rounded-xl px-3 py-2.5 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
+          <label class="block text-xs font-medium text-tg-hint mb-1">Тег / статус клиента (необязательно)</label>
+          <input type="text" id="client-tag" placeholder="Постоянный клиент, VIP и т.д."
+            class="w-full rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
         </div>
         <div>
           <label class="block text-xs font-medium text-tg-hint mb-1">Комментарий</label>
@@ -672,8 +709,28 @@
           { id: 'sop-2', date: today, type: 'in', productId: 'prd-2', title: 'Защитный бальзам', qty: 5, note: 'Поставка со склада' }
         ],
         clients: [
-          { id: 'cl-1', name: 'Анна Смирнова', phone: '+380671234567', tag: '@anna_sm', notes: 'Предпочитает утренние часы' },
-          { id: 'cl-2', name: 'Максим Орлов', phone: '+79991112233', tag: 'Постоянный', notes: '' }
+          {
+            id: 'cl-1',
+            name: 'Анна Смирнова',
+            phone: '+380671234567',
+            instagram: '@anna_beauty',
+            telegram: '@anna_sm',
+            whatsapp: '+380671234567',
+            viber: '',
+            tag: 'Постоянный',
+            notes: 'Предпочитает утренние часы'
+          },
+          {
+            id: 'cl-2',
+            name: 'Максим Орлов',
+            phone: '+79991112233',
+            instagram: '',
+            telegram: '@max_orlov',
+            whatsapp: '',
+            viber: '',
+            tag: '',
+            notes: ''
+          }
         ],
         bookings: [
           {
@@ -728,6 +785,20 @@
         name
       }));
 
+      const clients = Array.isArray(raw.clients)
+        ? raw.clients.map(c => ({
+            ...c,
+            name: String(c.name || '').trim() || 'Гость',
+            phone: String(c.phone || '').trim(),
+            instagram: String(c.instagram || '').trim(),
+            telegram: String(c.telegram || '').trim(),
+            whatsapp: String(c.whatsapp || '').trim(),
+            viber: String(c.viber || '').trim(),
+            tag: String(c.tag || '').trim(),
+            notes: String(c.notes || '').trim()
+          }))
+        : [];
+
       const bookings = Array.isArray(raw.bookings)
         ? raw.bookings.map(b => {
             const serviceIds = Array.isArray(b.serviceIds)
@@ -767,7 +838,7 @@
         services,
         products: Array.isArray(raw.products) ? raw.products : [],
         stockOps: Array.isArray(raw.stockOps) ? raw.stockOps : [],
-        clients: Array.isArray(raw.clients) ? raw.clients : [],
+        clients,
         bookings,
         transactions: Array.isArray(raw.transactions) ? raw.transactions : []
       };
@@ -827,6 +898,76 @@
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
+    }
+
+    async function copyToClipboard(text, successMsg = 'Номер скопирован') {
+      const val = String(text || '').trim();
+      if (!val) return;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(val);
+        } else {
+          const ta = document.createElement('textarea');
+          ta.value = val;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+        }
+        TG.haptic('success');
+        showToast(successMsg);
+      } catch (_) {
+        showToast('Не удалось скопировать');
+      }
+    }
+
+    function sanitizePhoneForDial(phone) {
+      return String(phone || '').replace(/[^\d+]/g, '');
+    }
+
+    function sanitizeDigits(val) {
+      return String(val || '').replace(/\D/g, '');
+    }
+
+    function buildSocialLinks(client) {
+      const links = [];
+      if (!client) return links;
+
+      const ig = String(client.instagram || '').trim();
+      if (ig) {
+        const handle = ig.replace(/^https?:\/\/(www\.)?instagram\.com\//i, '').replace(/^@/, '').replace(/\/+$/, '');
+        const url = /^https?:\/\//i.test(ig) ? ig : `https://instagram.com/${encodeURIComponent(handle)}`;
+        links.push({ label: `IG: @${handle}`, url, cls: 'bg-pink-500/15 text-pink-700 dark:text-pink-300 border-pink-500/25' });
+      }
+
+      const tg = String(client.telegram || '').trim();
+      if (tg) {
+        const handle = tg.replace(/^https?:\/\/(www\.)?(t\.me|telegram\.me)\//i, '').replace(/^@/, '').replace(/\/+$/, '');
+        const url = /^https?:\/\//i.test(tg) ? tg : `https://t.me/${encodeURIComponent(handle)}`;
+        links.push({ label: `TG: @${handle}`, url, cls: 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/25' });
+      }
+
+      const wa = String(client.whatsapp || '').trim();
+      if (wa) {
+        const digits = sanitizeDigits(wa);
+        const url = /^https?:\/\//i.test(wa) ? wa : (digits ? `https://wa.me/${digits}` : '');
+        if (url) {
+          links.push({ label: `WhatsApp`, url, cls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/25' });
+        }
+      }
+
+      const vb = String(client.viber || '').trim();
+      if (vb) {
+        const digits = sanitizeDigits(vb);
+        const url = /^viber:/i.test(vb) ? vb : (digits ? `viber://chat?number=%2B${digits}` : '');
+        if (url) {
+          links.push({ label: `Viber`, url, cls: 'bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-500/25' });
+        }
+      }
+
+      return links;
     }
 
     function formatMoney(amount) {
@@ -889,9 +1030,13 @@
     }
 
     function getClientById(id) {
-      if (!id || id === '__guest__') return { id: '__guest__', name: 'Гость', phone: '', tag: '' };
+      if (!id || id === '__guest__') {
+        return { id: '__guest__', name: 'Гость', phone: '', instagram: '', telegram: '', whatsapp: '', viber: '', tag: '' };
+      }
       const found = state.db.clients.find(c => c.id === id);
-      if (!found) return { name: 'Гость', phone: '', tag: '' };
+      if (!found) {
+        return { name: 'Гость', phone: '', instagram: '', telegram: '', whatsapp: '', viber: '', tag: '' };
+      }
       return {
         ...found,
         name: String(found.name || '').trim() || 'Гость'
@@ -1207,6 +1352,10 @@
         return (
           String(c.name || '').toLowerCase().includes(q) ||
           String(c.phone || '').toLowerCase().includes(q) ||
+          String(c.instagram || '').toLowerCase().includes(q) ||
+          String(c.telegram || '').toLowerCase().includes(q) ||
+          String(c.whatsapp || '').toLowerCase().includes(q) ||
+          String(c.viber || '').toLowerCase().includes(q) ||
           String(c.tag || '').toLowerCase().includes(q)
         );
       });
@@ -1216,7 +1365,7 @@
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div class="relative flex-1">
               <input id="client-search-input" type="search" value="${escapeHtml(state.clientSearch)}"
-                placeholder="Поиск клиента по имени, телефону или @username..."
+                placeholder="Поиск клиента по имени, телефону, Instagram, Telegram..."
                 class="w-full rounded-2xl px-4 py-2.5 text-sm app-card outline-none focus:ring-2 focus:ring-blue-500" />
             </div>
             <button id="add-client-btn" type="button"
@@ -1237,16 +1386,21 @@
                 const totalSpent = visits.reduce((sum, b) => sum + Number(b.price || 0), 0);
                 const displayName = String(client.name || '').trim() || 'Гость';
                 const hasPhone = Boolean(String(client.phone || '').trim());
+                const socials = buildSocialLinks(client);
+                const hasAnyContact = hasPhone || socials.length > 0;
                 return `
                   <div data-client-id="${client.id}" class="client-card app-card rounded-2xl p-4 hover:border-blue-500/40 transition cursor-pointer">
                     <div class="flex items-start justify-between gap-2">
                       <div class="min-w-0">
                         <div class="flex items-center gap-1.5">
                           <span class="font-bold text-sm truncate">${escapeHtml(displayName)}</span>
-                          ${!hasPhone ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 shrink-0">Гость</span>` : ''}
+                          ${!hasAnyContact ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 shrink-0">Гость</span>` : ''}
                         </div>
-                        <div class="text-xs text-tg-hint mt-0.5">${hasPhone ? escapeHtml(client.phone) : 'Без контакта'}</div>
-                        ${client.tag ? `<div class="inline-block mt-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full bg-blue-500/12 text-blue-600 dark:text-blue-400">${escapeHtml(client.tag)}</div>` : ''}
+                        <div class="text-xs text-tg-hint mt-0.5">${hasPhone ? escapeHtml(client.phone) : 'Телефон не указан'}</div>
+                        <div class="flex flex-wrap gap-1 mt-1.5">
+                          ${client.tag ? `<span class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-blue-500/12 text-blue-600 dark:text-blue-400">${escapeHtml(client.tag)}</span>` : ''}
+                          ${socials.map(s => `<span class="text-[10px] font-medium px-2 py-0.5 rounded-full border ${s.cls}">${escapeHtml(s.label)}</span>`).join('')}
+                        </div>
                       </div>
                       <div class="text-right shrink-0">
                         <div class="text-xs font-bold text-emerald-600 dark:text-emerald-400">${formatMoney(totalSpent)}</div>
@@ -2122,6 +2276,67 @@
       });
     }
 
+    function renderBookingClientContactBar() {
+      const bar = document.getElementById('booking-client-contact-bar');
+      const select = document.getElementById('booking-client-select');
+      if (!bar || !select) return;
+
+      const clientId = select.value;
+      const client = getClientById(clientId);
+      const phone = String(client.phone || '').trim();
+      const dialPhone = sanitizePhoneForDial(phone);
+      const socials = buildSocialLinks(client);
+
+      if (!phone && socials.length === 0) {
+        bar.classList.add('hidden');
+        bar.innerHTML = '';
+        return;
+      }
+
+      bar.classList.remove('hidden');
+      bar.innerHTML = `
+        ${phone ? `
+          <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-[10px] text-tg-hint">Телефон клиента</div>
+              <div class="text-xs font-bold truncate">${escapeHtml(phone)}</div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" id="copy-booking-phone-btn"
+                class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold app-card hover:opacity-85 transition cursor-pointer"
+                title="Скопировать номер одним кликом">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                </svg>
+                <span>Копировать</span>
+              </button>
+              <a href="tel:${escapeHtml(dialPhone)}"
+                class="inline-flex items-center justify-center w-9 h-8 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 transition shadow-xs"
+                title="Позвонить клиенту">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 002.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 01-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 00-1.091-.852H4.5A2.25 2.25 0 002.25 4.5v2.25z" />
+                </svg>
+              </a>
+            </div>
+          </div>
+        ` : ''}
+        ${socials.length > 0 ? `
+          <div class="flex flex-wrap gap-1.5 ${phone ? 'pt-1 border-t border-black/5 dark:border-white/5' : ''}">
+            ${socials.map(s => `
+              <a href="${escapeHtml(s.url)}" target="_blank" rel="noopener noreferrer"
+                class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold border hover:opacity-85 transition ${s.cls}">
+                ${escapeHtml(s.label)}
+              </a>
+            `).join('')}
+          </div>
+        ` : ''}
+      `;
+
+      document.getElementById('copy-booking-phone-btn')?.addEventListener('click', () => {
+        copyToClipboard(phone, `Номер ${phone} скопирован`);
+      });
+    }
+
     function setBookingStatusUI(status) {
       const hidden = document.getElementById('booking-status');
       if (hidden) hidden.value = status;
@@ -2339,7 +2554,9 @@
         ...state.db.clients.map(c => {
           const cName = String(c.name || '').trim() || 'Гость';
           const cPhone = String(c.phone || '').trim();
-          return `<option value="${c.id}">${escapeHtml(cName)} (${cPhone ? escapeHtml(cPhone) : 'без контакта'})</option>`;
+          const cSocial = c.instagram || c.telegram || c.whatsapp || c.viber || '';
+          const sub = cPhone || cSocial || 'без контакта';
+          return `<option value="${c.id}">${escapeHtml(cName)} (${escapeHtml(sub)})</option>`;
         })
       ];
       clientSelect.innerHTML = clientOptions.join('');
@@ -2348,6 +2565,12 @@
       document.getElementById('quick-client-fields').classList.add('hidden');
       document.getElementById('quick-client-name').value = '';
       document.getElementById('quick-client-phone').value = '';
+      document.getElementById('quick-client-instagram').value = '';
+      document.getElementById('quick-client-telegram').value = '';
+      document.getElementById('quick-client-whatsapp').value = '';
+      document.getElementById('quick-client-viber').value = '';
+
+      renderBookingClientContactBar();
 
       const staffSelect = document.getElementById('booking-staff-select');
       staffSelect.innerHTML = state.db.staff.length === 0
@@ -2456,6 +2679,10 @@
       document.getElementById('client-id').value = client?.id || '';
       document.getElementById('client-name').value = client?.name || '';
       document.getElementById('client-phone').value = client?.phone || '';
+      document.getElementById('client-instagram').value = client?.instagram || '';
+      document.getElementById('client-telegram').value = client?.telegram || '';
+      document.getElementById('client-whatsapp').value = client?.whatsapp || '';
+      document.getElementById('client-viber').value = client?.viber || '';
       document.getElementById('client-tag').value = client?.tag || '';
       document.getElementById('client-notes').value = client?.notes || '';
       document.getElementById('delete-client-btn').classList.toggle('hidden', !isEdit);
@@ -2489,6 +2716,10 @@
 
       document.getElementById('close-booking-modal')?.addEventListener('click', closeBookingModal);
       document.getElementById('cancel-booking-btn')?.addEventListener('click', closeBookingModal);
+
+      document.getElementById('booking-client-select')?.addEventListener('change', () => {
+        renderBookingClientContactBar();
+      });
 
       document.getElementById('quick-add-client-btn')?.addEventListener('click', () => {
         document.getElementById('quick-client-fields').classList.toggle('hidden');
@@ -2582,13 +2813,24 @@
         const quickFieldsOpen = !document.getElementById('quick-client-fields').classList.contains('hidden');
         const quickName = document.getElementById('quick-client-name').value.trim();
         const quickPhone = document.getElementById('quick-client-phone').value.trim();
-        if (quickFieldsOpen && (quickName || quickPhone)) {
+        const quickInstagram = document.getElementById('quick-client-instagram').value.trim();
+        const quickTelegram = document.getElementById('quick-client-telegram').value.trim();
+        const quickWhatsapp = document.getElementById('quick-client-whatsapp').value.trim();
+        const quickViber = document.getElementById('quick-client-viber').value.trim();
+
+        const hasQuickAny = Boolean(quickName || quickPhone || quickInstagram || quickTelegram || quickWhatsapp || quickViber);
+        if (quickFieldsOpen && hasQuickAny) {
           clientId = `cl-${Date.now()}`;
+          const hasAnyContact = Boolean(quickPhone || quickInstagram || quickTelegram || quickWhatsapp || quickViber);
           state.db.clients.push({
             id: clientId,
             name: quickName || 'Гость',
             phone: quickPhone,
-            tag: quickPhone ? '' : 'Гость',
+            instagram: quickInstagram,
+            telegram: quickTelegram,
+            whatsapp: quickWhatsapp,
+            viber: quickViber,
+            tag: hasAnyContact ? '' : 'Гость',
             notes: ''
           });
         }
@@ -2704,21 +2946,49 @@
         const id = document.getElementById('client-id').value;
         const rawName = document.getElementById('client-name').value.trim();
         const phone = document.getElementById('client-phone').value.trim();
+        const instagram = document.getElementById('client-instagram').value.trim();
+        const telegram = document.getElementById('client-telegram').value.trim();
+        const whatsapp = document.getElementById('client-whatsapp').value.trim();
+        const viber = document.getElementById('client-viber').value.trim();
+        const hasAnyContact = Boolean(phone || instagram || telegram || whatsapp || viber);
+
         const name = rawName || 'Гость';
-        const tag = document.getElementById('client-tag').value.trim() || (!phone ? 'Гость' : '');
+        const tag = document.getElementById('client-tag').value.trim() || (!hasAnyContact ? 'Гость' : '');
         const notes = document.getElementById('client-notes').value.trim();
 
         if (id) {
           const idx = state.db.clients.findIndex(c => c.id === id);
-          if (idx >= 0) state.db.clients[idx] = { ...state.db.clients[idx], name, phone, tag, notes };
+          if (idx >= 0) {
+            state.db.clients[idx] = {
+              ...state.db.clients[idx],
+              name,
+              phone,
+              instagram,
+              telegram,
+              whatsapp,
+              viber,
+              tag,
+              notes
+            };
+          }
         } else {
-          state.db.clients.push({ id: `cl-${Date.now()}`, name, phone, tag, notes });
+          state.db.clients.push({
+            id: `cl-${Date.now()}`,
+            name,
+            phone,
+            instagram,
+            telegram,
+            whatsapp,
+            viber,
+            tag,
+            notes
+          });
         }
 
         saveDatabase(state.db);
         closeClientModal();
         TG.haptic('success');
-        showToast(phone ? 'Клиент сохранён' : 'Гость сохранён');
+        showToast(hasAnyContact ? 'Клиент сохранён' : 'Гость сохранён');
         render();
       });
 
