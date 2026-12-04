@@ -222,6 +222,8 @@
           <div class="text-xs font-semibold text-blue-700 dark:text-blue-300">Быстрое создание клиента (контакты не обязательны)</div>
           <input type="text" id="quick-client-name" placeholder="Имя клиента (оставьте пустым для «Гость»)"
             class="w-full rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
+          <input type="text" id="quick-client-company" list="companies-datalist" placeholder="Компания клиента (необязательно)"
+            class="w-full rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
           <div class="flex gap-1.5">
             <input type="text" inputmode="tel" autocomplete="tel" id="quick-client-phone" placeholder="Телефон (необязательно)"
               class="flex-1 min-w-0 rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
@@ -446,6 +448,12 @@
           <input type="text" id="client-name" placeholder="Гость"
             class="w-full rounded-xl px-3 py-2.5 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
         </div>
+        <div>
+          <label class="block text-xs font-medium text-tg-hint mb-1">Компания (необязательно — для счёта за период)</label>
+          <input type="text" id="client-company" list="companies-datalist" placeholder="Например, ООО «АвтоЛюкс»"
+            class="w-full rounded-xl px-3 py-2.5 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
+        </div>
+        <datalist id="companies-datalist"></datalist>
         <div>
           <label class="block text-xs font-medium text-tg-hint mb-1">Телефон (необязательно)</label>
           <div class="flex gap-2">
@@ -723,6 +731,7 @@
           {
             id: 'cl-1',
             name: 'Анна Смирнова',
+            company: 'ООО «АвтоЛюкс»',
             phone: '+380671234567',
             instagram: '@anna_beauty',
             telegram: '@anna_sm',
@@ -789,6 +798,7 @@
         ? raw.clients.map(c => ({
             ...c,
             name: String(c.name || '').trim() || 'Гость',
+            company: String(c.company || '').trim(),
             phone: String(c.phone || '').trim(),
             instagram: String(c.instagram || '').trim(),
             telegram: String(c.telegram || '').trim(),
@@ -875,20 +885,40 @@
       selectedDate: getLocalISODate(),
       selectedStaffId: 'all',
       clientSearch: '',
+      selectedCompany: '',
+      companyDateFrom: '',
+      companyDateTo: '',
       bookingModalServiceIds: [],
       bookingModalProductMap: {},
       receiptBookingId: null
     };
 
-    function showToast(message) {
-      const el = document.getElementById('toast');
-      if (!el) return;
-      el.textContent = message;
-      el.classList.remove('hidden');
-      clearTimeout(showToast._timer);
-      showToast._timer = setTimeout(() => {
-        el.classList.add('hidden');
-      }, 2400);
+    function getAllCompanyNames() {
+      const set = new Set();
+      (state.db.clients || []).forEach(c => {
+        const comp = String(c.company || '').trim();
+        if (comp) set.add(comp);
+      });
+      return Array.from(set).sort((a, b) => a.localeCompare(b, 'ru'));
+    }
+
+    function syncCompaniesDatalist() {
+      const dl = document.getElementById('companies-datalist');
+      if (!dl) return;
+      dl.innerHTML = getAllCompanyNames()
+        .map(name => `<option value="${escapeHtml(name)}"></option>`)
+        .join('');
+    }
+
+    function getDefaultMonthRange(isoReference) {
+      const base = String(isoReference || getLocalISODate());
+      const [yStr, mStr] = base.split('-');
+      const y = Number(yStr) || new Date().getFullYear();
+      const m = Number(mStr) || (new Date().getMonth() + 1);
+      const from = `${y}-${String(m).padStart(2, '0')}-01`;
+      const lastDay = new Date(y, m, 0).getDate();
+      const to = `${y}-${String(m).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+      return { from, to };
     }
 
     function escapeHtml(str) {
@@ -1378,6 +1408,7 @@
         if (!q) return true;
         return (
           String(c.name || '').toLowerCase().includes(q) ||
+          String(c.company || '').toLowerCase().includes(q) ||
           String(c.phone || '').toLowerCase().includes(q) ||
           String(c.instagram || '').toLowerCase().includes(q) ||
           String(c.telegram || '').toLowerCase().includes(q) ||
@@ -1418,9 +1449,9 @@
                 return `
                   <div data-client-id="${client.id}" class="client-card app-card rounded-2xl p-4 hover:border-blue-500/40 transition cursor-pointer">
                     <div class="flex items-start justify-between gap-2">
-                      <div class="min-w-0">
-                        <div class="flex items-center gap-1.5">
+                        <div class="flex items-center gap-1.5 flex-wrap">
                           <span class="font-bold text-sm truncate">${escapeHtml(displayName)}</span>
+                          ${client.company ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 shrink-0">${escapeHtml(client.company)}</span>` : ''}
                           ${!hasAnyContact ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 shrink-0">Гость</span>` : ''}
                         </div>
                         <div class="text-xs text-tg-hint mt-0.5">${hasPhone ? escapeHtml(client.phone) : 'Телефон не указан'}</div>
@@ -1498,23 +1529,10 @@
                   </div>
                   <span class="text-tg-hint text-lg">›</span>
                 </button>
-              </div>
-            </div>
-
-            <div class="space-y-1.5">
-              <div class="px-1 text-xs font-semibold text-tg-hint uppercase tracking-wider">Финансовый учёт</div>
-              <div class="app-card rounded-2xl divide-y divide-black/10 dark:divide-white/10 overflow-hidden">
-                <button type="button" data-more-nav="cash" class="w-full px-4 py-3.5 text-left flex items-center justify-between hover:bg-black/5 dark:hover:bg-white/5 transition cursor-pointer">
+                <button type="button" data-more-nav="companies" class="w-full px-4 py-3.5 text-left flex items-center justify-between hover:bg-black/5 dark:hover:bg-white/5 transition cursor-pointer">
                   <div>
-                    <div class="text-sm font-semibold">Касса</div>
-                    <div class="text-xs text-tg-hint">Остатки по способам оплаты и ручные операции</div>
-                  </div>
-                  <span class="text-tg-hint text-lg">›</span>
-                </button>
-                <button type="button" data-more-nav="ops" class="w-full px-4 py-3.5 text-left flex items-center justify-between hover:bg-black/5 dark:hover:bg-white/5 transition cursor-pointer">
-                  <div>
-                    <div class="text-sm font-semibold">Финансовые операции</div>
-                    <div class="text-xs text-tg-hint">Доход за выбранный день • Откуда поступило и куда ушло</div>
+                    <div class="text-sm font-semibold">Компании</div>
+                    <div class="text-xs text-tg-hint">Учёт услуг по компаниям и счёт за период для отправки скриншота</div>
                   </div>
                   <span class="text-tg-hint text-lg">›</span>
                 </button>
@@ -1657,182 +1675,135 @@
             </div>
           </section>
         `;
-      } else if (scr === 'services') {
-        const availableCategories = Array.from(new Set([
-          ...(state.db.categories || []).map(c => c.name),
-          ...state.db.services.map(s => s.category)
-        ])).filter(Boolean);
+      } else if (scr === 'companies') {
+        const companies = getAllCompanyNames();
+        if (!state.selectedCompany || !companies.includes(state.selectedCompany)) {
+          state.selectedCompany = companies[0] || '';
+        }
+        const defaultRange = getDefaultMonthRange(state.selectedDate);
+        if (!state.companyDateFrom) state.companyDateFrom = defaultRange.from;
+        if (!state.companyDateTo) state.companyDateTo = defaultRange.to;
+
+        const companyClientIds = new Set(
+          state.db.clients
+            .filter(c => String(c.company || '').trim() === state.selectedCompany)
+            .map(c => c.id)
+        );
+
+        const periodBookings = state.selectedCompany
+          ? state.db.bookings
+              .filter(b => b.status !== 'canceled')
+              .filter(b => companyClientIds.has(b.clientId))
+              .filter(b => (!state.companyDateFrom || b.date >= state.companyDateFrom) && (!state.companyDateTo || b.date <= state.companyDateTo))
+              .sort((a, b) => a.date.localeCompare(b.date) || timeToMinutes(a.startTime) - timeToMinutes(b.startTime))
+          : [];
+
+        const periodTotal = periodBookings.reduce((sum, b) => sum + Number(b.price || 0), 0);
 
         main.innerHTML = `
           <section class="space-y-4">
-            ${backHeader('Услуги и категории', 'settings')}
+            ${backHeader('Компании', 'root')}
 
-            <form id="add-category-form" class="app-card rounded-2xl p-4 space-y-3">
-              <div class="text-sm font-bold">Новая категория</div>
-              <div class="flex flex-col sm:flex-row gap-2">
-                <input type="text" id="cat-name-input" required placeholder="Название категории (например, Массаж или Маникюр)"
-                  class="flex-1 rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
-                <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-tg-button text-tg-buttonText cursor-pointer shrink-0">
-                  Создать категорию
-                </button>
+            ${companies.length === 0 ? `
+              <div class="app-card rounded-2xl p-6 text-center space-y-2">
+                <div class="text-sm font-bold">Компаний пока нет</div>
+                <p class="text-xs text-tg-hint leading-relaxed">
+                  При создании или редактировании клиента во вкладке «Клиенты» (или при быстром создании в записи) укажите поле «Компания» — она сразу появится здесь для формирования счёта за период.
+                </p>
               </div>
-              ${availableCategories.length > 0 ? `
-                <div class="flex flex-wrap gap-1.5 pt-1">
-                  ${availableCategories.map(catName => `
-                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs bg-tg-bg border border-black/10 dark:border-white/10">
-                      <span>${escapeHtml(catName)}</span>
-                      <button type="button" data-del-category="${escapeHtml(catName)}" class="del-category-btn text-rose-500 hover:text-rose-700 font-bold cursor-pointer" title="Удалить категорию">×</button>
-                    </span>
-                  `).join('')}
-                </div>
-              ` : ''}
-            </form>
-
-            <form id="add-service-form" class="app-card rounded-2xl p-4 space-y-3">
-              <div class="text-sm font-bold">Новая услуга</div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            ` : `
+              <div class="app-card rounded-2xl p-4 space-y-3">
                 <div>
-                  <label class="block text-[11px] text-tg-hint mb-1">Категория услуги</label>
-                  <select id="srv-category-select" class="w-full rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none">
-                    ${availableCategories.length === 0
-                      ? `<option value="__new__">Новая категория...</option>`
-                      : `${availableCategories.map(catName => `<option value="${escapeHtml(catName)}">${escapeHtml(catName)}</option>`).join('')}
-                         <option value="__new__">+ Ввести другую категорию...</option>`
-                    }
+                  <label class="block text-xs font-medium text-tg-hint mb-1">Выберите компанию</label>
+                  <select id="company-select" class="w-full rounded-xl px-3 py-2.5 text-sm font-semibold bg-tg-bg border border-black/15 dark:border-white/15 outline-none">
+                    ${companies.map(comp => {
+                      const countClients = state.db.clients.filter(c => String(c.company || '').trim() === comp).length;
+                      return `<option value="${escapeHtml(comp)}" ${state.selectedCompany === comp ? 'selected' : ''}>${escapeHtml(comp)} (${countClients} кли.)</option>`;
+                    }).join('')}
                   </select>
                 </div>
-                <div id="srv-custom-category-wrap" class="${availableCategories.length === 0 ? '' : 'hidden'}">
-                  <label class="block text-[11px] text-tg-hint mb-1">Название категории</label>
-                  <input type="text" id="srv-category" placeholder="Например, Уход за лицом"
-                    class="w-full rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
-                </div>
-                <div>
-                  <label class="block text-[11px] text-tg-hint mb-1">Название услуги</label>
-                  <input type="text" id="srv-title" required placeholder="Название услуги"
-                    class="w-full rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
-                </div>
-                <div>
-                  <label class="block text-[11px] text-tg-hint mb-1">Длительность (ЧЧ:ММ или минуты)</label>
-                  <input type="text" id="srv-duration-hm" required value="01:00" placeholder="01:00"
-                    class="w-full rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
-                </div>
-                <div>
-                  <label class="block text-[11px] text-tg-hint mb-1">Стоимость</label>
-                  <input type="number" id="srv-price" required min="0" step="1" placeholder="Стоимость"
-                    class="w-full rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
-                </div>
-              </div>
-              <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-tg-button text-tg-buttonText cursor-pointer">
-                Добавить услугу
-              </button>
-            </form>
 
-            <div class="space-y-2">
-              ${state.db.services.length === 0
-                ? `<div class="app-card rounded-2xl p-6 text-center text-xs text-tg-hint">Услуг пока нет</div>`
-                : state.db.services.map(s => `
-                  <div class="app-card rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div class="space-y-1">
-                      <div class="text-sm font-bold">${escapeHtml(s.title)}</div>
-                      <div class="text-xs text-tg-hint">${formatDurationHM(s.duration)} • ${formatMoney(s.price)}</div>
-                      <div class="flex items-center gap-2 pt-0.5">
-                        <span class="text-[11px] text-tg-hint">Категория:</span>
-                        <select data-reassign-service="${s.id}" class="reassign-service-select rounded-lg px-2 py-1 text-xs bg-tg-bg border border-black/15 dark:border-white/15 outline-none">
-                          ${(availableCategories.length > 0 ? availableCategories : [s.category || 'Без категории']).map(catName => `
-                            <option value="${escapeHtml(catName)}" ${(s.category || 'Без категории') === catName ? 'selected' : ''}>${escapeHtml(catName)}</option>
-                          `).join('')}
-                        </select>
-                      </div>
-                    </div>
-                    <button type="button" data-del-service="${s.id}" class="del-service-btn px-3 py-1.5 rounded-xl text-xs font-semibold text-rose-600 bg-rose-500/10 hover:bg-rose-500/20 cursor-pointer self-start sm:self-center">
-                      Удалить
-                    </button>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label class="block text-xs font-medium text-tg-hint mb-1">Период с</label>
+                    <input type="date" id="company-date-from" value="${escapeHtml(state.companyDateFrom)}"
+                      class="w-full rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
                   </div>
-                `).join('')
-              }
-            </div>
-          </section>
-        `;
-      } else if (scr === 'staff') {
-        main.innerHTML = `
-          <section class="space-y-4">
-            ${backHeader('Персонал / специалисты', 'settings')}
-
-            <form id="add-staff-form" class="app-card rounded-2xl p-4 space-y-3">
-              <div class="text-sm font-bold">Новый специалист</div>
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <input type="text" id="st-name" required placeholder="Имя специалиста"
-                  class="rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
-                <input type="text" id="st-role" placeholder="Должность / специализация"
-                  class="rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
-                <select id="st-color" class="rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none">
-                  ${STAFF_COLORS.map((hex, i) => `<option value="${hex}">Цвет #${i + 1}</option>`).join('')}
-                </select>
-              </div>
-              <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-tg-button text-tg-buttonText cursor-pointer">
-                Добавить специалиста
-              </button>
-            </form>
-
-            <div class="space-y-2">
-              ${state.db.staff.length === 0
-                ? `<div class="app-card rounded-2xl p-6 text-center text-xs text-tg-hint">Специалистов пока нет</div>`
-                : state.db.staff.map(st => `
-                  <div class="app-card rounded-2xl p-3.5 flex items-center justify-between gap-3">
-                    <div class="flex items-center gap-2.5">
-                      <span class="w-3.5 h-3.5 rounded-full shrink-0" style="background:${st.color || '#2563eb'}"></span>
-                      <div>
-                        <div class="text-sm font-bold">${escapeHtml(st.name)}</div>
-                        <div class="text-xs text-tg-hint">${escapeHtml(st.role || 'Специалист')}</div>
-                      </div>
-                    </div>
-                    <button type="button" data-del-staff="${st.id}" class="del-staff-btn px-3 py-1.5 rounded-xl text-xs font-semibold text-rose-600 bg-rose-500/10 hover:bg-rose-500/20 cursor-pointer">
-                      Удалить
-                    </button>
+                  <div>
+                    <label class="block text-xs font-medium text-tg-hint mb-1">Период по</label>
+                    <input type="date" id="company-date-to" value="${escapeHtml(state.companyDateTo)}"
+                      class="w-full rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
                   </div>
-                `).join('')
-              }
-            </div>
-          </section>
-        `;
-      } else if (scr === 'report') {
-        const dayBookings = state.db.bookings.filter(b => b.date === state.selectedDate && b.status !== 'canceled');
-        const visitsCount = dayBookings.length;
-        const servicesCount = dayBookings.reduce((sum, b) => sum + getBookingServiceIds(b).length, 0);
-        const productsCount = dayBookings.reduce((sum, b) => {
-          const items = Array.isArray(b.productItems) ? b.productItems : [];
-          return sum + items.reduce((s, it) => s + Number(it.qty || 0), 0);
-        }, 0);
-        const daySum = dayBookings.reduce((sum, b) => sum + Number(b.price || 0), 0);
+                </div>
 
-        main.innerHTML = `
-          <section class="space-y-4">
-            ${backHeader('Отчёт за день', 'root')}
+                <div class="flex flex-wrap gap-1.5">
+                  <button type="button" id="company-current-month-btn"
+                    class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-blue-500/15 text-blue-600 dark:text-blue-400 hover:bg-blue-500/25 cursor-pointer">
+                    Весь выбранный месяц
+                  </button>
+                  <button type="button" id="company-all-time-btn"
+                    class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-tg-bg border border-black/15 dark:border-white/15 hover:opacity-85 cursor-pointer">
+                    За всё время
+                  </button>
+                </div>
+              </div>
 
-            <div class="app-card rounded-2xl p-3.5 flex items-center justify-between gap-3">
-              <span class="text-xs font-medium text-tg-hint">Дата отчёта:</span>
-              <input id="report-date-input" type="date" value="${state.selectedDate}"
-                class="rounded-xl px-3 py-1.5 text-xs font-semibold bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
-            </div>
+              <!-- Готовый счёт за период (удобно сделать скриншот и отправить компании) -->
+              <div id="company-invoice-card" class="app-card rounded-3xl p-4 sm:p-5 space-y-3 border-2 border-blue-500/25">
+                <div class="flex items-start justify-between gap-2 border-b border-dashed border-black/15 dark:border-white/15 pb-3">
+                  <div>
+                    <div class="text-[11px] uppercase tracking-wider font-semibold text-tg-hint">Счёт на оплату услуг</div>
+                    <div class="text-base sm:text-lg font-bold mt-0.5">${escapeHtml(state.selectedCompany)}</div>
+                    <div class="text-xs text-tg-hint mt-0.5">
+                      Период: <strong>${escapeHtml(state.companyDateFrom || 'начало')}</strong> — <strong>${escapeHtml(state.companyDateTo || 'сегодня')}</strong>
+                    </div>
+                  </div>
+                  <div class="text-right shrink-0">
+                    <div class="text-[11px] text-tg-hint">Услуг / визитов</div>
+                    <div class="text-sm font-bold">${periodBookings.length}</div>
+                  </div>
+                </div>
 
-            <div class="grid grid-cols-2 gap-3">
-              <div class="app-card rounded-2xl p-4">
-                <div class="text-xs text-tg-hint">Визитов</div>
-                <div class="text-xl font-bold mt-1">${visitsCount}</div>
+                ${periodBookings.length === 0 ? `
+                  <div class="py-6 text-center text-xs text-tg-hint">
+                    За выбранный период выполненных или запланированных записей по клиентам этой компании нет.
+                  </div>
+                ` : `
+                  <div class="divide-y divide-black/10 dark:divide-white/10">
+                    ${periodBookings.map(bk => {
+                      const cl = getClientById(bk.clientId);
+                      const srvLabel = getBookingServicesLabel(bk);
+                      const prdLabel = getBookingProductsLabel(bk);
+                      const lineTitle = `${srvLabel}${prdLabel ? ` + ${prdLabel}` : ''}`;
+                      return `
+                        <div class="py-2.5 flex items-start justify-between gap-3 text-xs">
+                          <div class="min-w-0 space-y-0.5">
+                            <div class="flex items-center gap-2 flex-wrap">
+                              <span class="font-bold text-blue-600 dark:text-blue-400">${escapeHtml(bk.date)}</span>
+                              <span class="text-tg-hint">${escapeHtml(bk.startTime)}</span>
+                              <span class="font-semibold truncate">${escapeHtml(cl.name)}</span>
+                            </div>
+                            <div class="font-bold text-sm">${escapeHtml(lineTitle)}</div>
+                            ${bk.notes
+                              ? `<div class="text-[11px] text-tg-hint italic">Комментарий: ${escapeHtml(bk.notes)}</div>`
+                              : `<div class="text-[11px] text-tg-hint">Комментарий: —</div>`
+                            }
+                          </div>
+                          <div class="font-bold text-sm shrink-0 text-right">
+                            ${formatMoney(bk.price)}
+                          </div>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                `}
+
+                <div class="border-t border-dashed border-black/15 dark:border-white/15 pt-3 flex items-center justify-between gap-3">
+                  <span class="text-sm font-bold">Итого к оплате за период:</span>
+                  <span class="text-lg font-extrabold text-emerald-600 dark:text-emerald-400">${formatMoney(periodTotal)}</span>
+                </div>
               </div>
-              <div class="app-card rounded-2xl p-4">
-                <div class="text-xs text-tg-hint">Оказано услуг</div>
-                <div class="text-xl font-bold mt-1">${servicesCount}</div>
-              </div>
-              <div class="app-card rounded-2xl p-4">
-                <div class="text-xs text-tg-hint">Продано товаров</div>
-                <div class="text-xl font-bold mt-1">${productsCount}</div>
-              </div>
-              <div class="app-card rounded-2xl p-4">
-                <div class="text-xs text-tg-hint">Сумма записей</div>
-                <div class="text-xl font-bold mt-1 text-emerald-600 dark:text-emerald-400">${formatMoney(daySum)}</div>
-              </div>
-            </div>
+            `}
           </section>
         `;
       } else if (scr === 'cash' || scr === 'ops') {
@@ -2209,27 +2180,34 @@
         }
       });
 
-      document.getElementById('tx-form')?.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const type = document.getElementById('tx-type').value;
-        const amount = Number(document.getElementById('tx-amount').value);
-        const method = document.getElementById('tx-method').value;
-        const source = document.getElementById('tx-source').value.trim();
-        if (!amount || amount <= 0 || !source) {
-          showToast('Укажите сумму и источник/назначение');
-          return;
-        }
-        state.db.transactions.push({
-          id: `tx-${Date.now()}`,
-          date: state.selectedDate,
-          type,
-          amount,
-          method,
-          source
-        });
-        saveDatabase(state.db);
-        TG.haptic('success');
-        showToast('Операция добавлена');
+      document.getElementById('company-select')?.addEventListener('change', (e) => {
+        state.selectedCompany = e.target.value;
+        TG.haptic();
+        renderMoreTab();
+      });
+
+      document.getElementById('company-date-from')?.addEventListener('change', (e) => {
+        state.companyDateFrom = e.target.value;
+        renderMoreTab();
+      });
+
+      document.getElementById('company-date-to')?.addEventListener('change', (e) => {
+        state.companyDateTo = e.target.value;
+        renderMoreTab();
+      });
+
+      document.getElementById('company-current-month-btn')?.addEventListener('click', () => {
+        const range = getDefaultMonthRange(state.companyDateFrom || state.selectedDate);
+        state.companyDateFrom = range.from;
+        state.companyDateTo = range.to;
+        TG.haptic();
+        renderMoreTab();
+      });
+
+      document.getElementById('company-all-time-btn')?.addEventListener('click', () => {
+        state.companyDateFrom = '';
+        state.companyDateTo = '';
+        TG.haptic();
         renderMoreTab();
       });
 
@@ -2580,17 +2558,20 @@
         `<option value="__guest__">Гость (без контакта)</option>`,
         ...state.db.clients.map(c => {
           const cName = String(c.name || '').trim() || 'Гость';
+          const cComp = String(c.company || '').trim();
           const cPhone = String(c.phone || '').trim();
           const cSocial = c.instagram || c.telegram || c.whatsapp || c.viber || '';
-          const sub = cPhone || cSocial || 'без контакта';
-          return `<option value="${c.id}">${escapeHtml(cName)} (${escapeHtml(sub)})</option>`;
+          const metaParts = [cComp, cPhone || cSocial || 'без контакта'].filter(Boolean);
+          return `<option value="${c.id}">${escapeHtml(cName)} (${escapeHtml(metaParts.join(' • '))})</option>`;
         })
       ];
       clientSelect.innerHTML = clientOptions.join('');
       clientSelect.value = initial.clientId || '__guest__';
 
+      syncCompaniesDatalist();
       document.getElementById('quick-client-fields').classList.add('hidden');
       document.getElementById('quick-client-name').value = '';
+      document.getElementById('quick-client-company').value = '';
       document.getElementById('quick-client-phone').value = '';
       document.getElementById('quick-client-instagram').value = '';
       document.getElementById('quick-client-telegram').value = '';
@@ -2700,11 +2681,13 @@
     }
 
     function openClientModal(client = null) {
+      syncCompaniesDatalist();
       const modal = document.getElementById('client-modal');
       const isEdit = Boolean(client && client.id);
       document.getElementById('client-modal-title').textContent = isEdit ? 'Редактирование клиента' : 'Новый клиент';
       document.getElementById('client-id').value = client?.id || '';
       document.getElementById('client-name').value = client?.name || '';
+      document.getElementById('client-company').value = client?.company || '';
       document.getElementById('client-phone').value = client?.phone || '';
       document.getElementById('client-instagram').value = client?.instagram || '';
       document.getElementById('client-telegram').value = client?.telegram || '';
@@ -2895,19 +2878,21 @@
         let clientId = document.getElementById('booking-client-select').value;
         const quickFieldsOpen = !document.getElementById('quick-client-fields').classList.contains('hidden');
         const quickName = document.getElementById('quick-client-name').value.trim();
+        const quickCompany = document.getElementById('quick-client-company').value.trim();
         const quickPhone = document.getElementById('quick-client-phone').value.trim();
         const quickInstagram = document.getElementById('quick-client-instagram').value.trim();
         const quickTelegram = document.getElementById('quick-client-telegram').value.trim();
         const quickWhatsapp = document.getElementById('quick-client-whatsapp').value.trim();
         const quickViber = document.getElementById('quick-client-viber').value.trim();
 
-        const hasQuickAny = Boolean(quickName || quickPhone || quickInstagram || quickTelegram || quickWhatsapp || quickViber);
+        const hasQuickAny = Boolean(quickName || quickCompany || quickPhone || quickInstagram || quickTelegram || quickWhatsapp || quickViber);
         if (quickFieldsOpen && hasQuickAny) {
           clientId = `cl-${Date.now()}`;
           const hasAnyContact = Boolean(quickPhone || quickInstagram || quickTelegram || quickWhatsapp || quickViber);
           state.db.clients.push({
             id: clientId,
             name: quickName || 'Гость',
+            company: quickCompany,
             phone: quickPhone,
             instagram: quickInstagram,
             telegram: quickTelegram,
@@ -3030,6 +3015,7 @@
         e.preventDefault();
         const id = document.getElementById('client-id').value;
         const rawName = document.getElementById('client-name').value.trim();
+        const company = document.getElementById('client-company').value.trim();
         const phone = document.getElementById('client-phone').value.trim();
         const instagram = document.getElementById('client-instagram').value.trim();
         const telegram = document.getElementById('client-telegram').value.trim();
@@ -3047,6 +3033,7 @@
             state.db.clients[idx] = {
               ...state.db.clients[idx],
               name,
+              company,
               phone,
               instagram,
               telegram,
@@ -3060,6 +3047,7 @@
           state.db.clients.push({
             id: `cl-${Date.now()}`,
             name,
+            company,
             phone,
             instagram,
             telegram,
