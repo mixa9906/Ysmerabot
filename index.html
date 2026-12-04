@@ -2551,14 +2551,19 @@
         }
         TG.haptic('light');
         const telUrl = `tel:${dialPhone}`;
+
+        // В Telegram Mini App на iOS/Android системная звонилка открывается через openLink
+        if (TG.webApp && typeof TG.webApp.openLink === 'function') {
+          try {
+            TG.webApp.openLink(telUrl);
+            return;
+          } catch (_) {}
+        }
+
         try {
-          const link = document.createElement('a');
-          link.href = telUrl;
-          link.style.display = 'none';
-          document.body.appendChild(link);
-          link.click();
-          document.body.removeChild(link);
+          window.open(telUrl, '_blank');
         } catch (_) {}
+
         try {
           window.location.href = telUrl;
         } catch (_) {}
