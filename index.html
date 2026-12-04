@@ -215,7 +215,7 @@
           </div>
         </div>
 
-        <!-- Быстрая панель связи с клиентом (копировать номер, позвонить, соцсети) -->
+        <!-- Быстрая панель связи с клиентом -->
         <div id="booking-client-contact-bar" class="hidden p-3 rounded-2xl bg-tg-bg border border-black/10 dark:border-white/10 space-y-2"></div>
 
         <div id="quick-client-fields" class="hidden p-3 rounded-2xl bg-blue-500/10 border border-blue-500/20 space-y-2.5">
@@ -303,7 +303,6 @@
           <input type="hidden" id="booking-status" value="confirmed" />
         </div>
 
-        <!-- Блок оплаты визита при статусе «Пришёл» -->
         <div id="booking-payment-panel" class="hidden p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 space-y-2.5">
           <div class="flex items-center justify-between gap-2">
             <span class="text-xs font-bold text-emerald-700 dark:text-emerald-300">Оплата визита</span>
@@ -362,7 +361,7 @@
     </div>
   </div>
 
-  <!-- Модальное окно чека для скриншота клиенту -->
+  <!-- Модальное окно чека -->
   <div id="receipt-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-xs p-4">
     <div class="app-card w-full max-w-sm rounded-3xl p-5 animate-pop-in space-y-4">
       <div class="flex items-center justify-between border-b border-dashed border-black/15 dark:border-white/15 pb-3">
@@ -385,7 +384,7 @@
     </div>
   </div>
 
-  <!-- Модальное окно быстрых действий и главного экрана -->
+  <!-- Модальное окно быстрых действий -->
   <div id="data-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs p-0 sm:p-4">
     <div class="app-card w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 max-h-[90vh] overflow-y-auto animate-pop-in">
       <div class="flex items-center justify-between mb-3">
@@ -398,7 +397,7 @@
       </div>
 
       <p class="text-xs text-tg-hint mb-4 leading-relaxed">
-        Все изменения автоматически сохраняются в локальном хранилище этого устройства. Вы также можете вынести приложение на экран «Домой» из Telegram или сделать резервную копию.
+        Все изменения автоматически сохраняются в локальном хранилище этого устройства.
       </p>
 
       <div class="space-y-2.5">
@@ -428,7 +427,7 @@
     </div>
   </div>
 
-  <!-- Модальное окно создания / редактирования клиента -->
+  <!-- Модальное окно клиента -->
   <div id="client-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs p-0 sm:p-4">
     <div class="app-card w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 max-h-[90vh] overflow-y-auto animate-pop-in">
       <div class="flex items-center justify-between mb-4">
@@ -610,13 +609,13 @@
 
       function requestAddToHomeScreen() {
         if (!webApp || typeof webApp.addToHomeScreen !== 'function') {
-          return { supported: false, message: 'Откройте приложение внутри Telegram (через кнопку бота или ссылку Mini App), чтобы добавить ярлык на экран «Домой».' };
+          return { supported: false, message: 'Откройте приложение внутри Telegram, чтобы добавить ярлык на экран «Домой».' };
         }
         try {
           webApp.addToHomeScreen();
-          return { supported: true, message: 'Запрос на добавление ярлыка отправлен. Если окно не появилось, нажмите «••• / ⋮» вверху Mini App и выберите «Добавить на экран «Домой»».' };
-        } catch (e) {
-          return { supported: false, message: 'Не удалось вызвать системное окно автоматически. Нажмите «••• / ⋮» вверху Mini App и выберите «Добавить на экран «Домой»».' };
+          return { supported: true, message: 'Запрос на добавление ярлыка отправлен.' };
+        } catch (_) {
+          return { supported: false, message: 'Нажмите «••• / ⋮» вверху Mini App и выберите «Добавить на экран «Домой»».' };
         }
       }
 
@@ -731,17 +730,6 @@
             viber: '',
             tag: 'Постоянный',
             notes: 'Предпочитает утренние часы'
-          },
-          {
-            id: 'cl-2',
-            name: 'Максим Орлов',
-            phone: '+79991112233',
-            instagram: '',
-            telegram: '@max_orlov',
-            whatsapp: '',
-            viber: '',
-            tag: '',
-            notes: ''
           }
         ],
         bookings: [
@@ -1027,6 +1015,28 @@
       const h = Math.floor(clamped / 60);
       const m = clamped % 60;
       return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    }
+
+    function findNextFreeStartTime(date, staffId, desiredStartTime) {
+      const desiredMins = timeToMinutes(desiredStartTime);
+      if (!date || !staffId) return desiredStartTime || '09:00';
+
+      const dayActive = state.db.bookings
+        .filter(b => b.date === date && b.staffId === staffId && b.status !== 'canceled')
+        .map(b => {
+          const s = timeToMinutes(b.startTime);
+          const e = s + Math.max(1, Number(b.duration) || 30);
+          return { s, e };
+        })
+        .sort((a, b) => a.s - b.s);
+
+      let candidate = desiredMins;
+      for (const item of dayActive) {
+        if (candidate >= item.s && candidate < item.e) {
+          candidate = item.e;
+        }
+      }
+      return minutesToTime(candidate);
     }
 
     function formatReadableDate(isoDate) {
@@ -1323,7 +1333,13 @@
       });
 
       document.getElementById('mobile-new-booking-btn')?.addEventListener('click', () => {
-        openBookingModal({ date: state.selectedDate, startTime: `${String(state.db.workHours.startHour).padStart(2, '0')}:00` });
+        const defaultStart = `${String(state.db.workHours.startHour).padStart(2, '0')}:00`;
+        const defaultStaffId = state.selectedStaffId !== 'all' ? state.selectedStaffId : (state.db.staff[0]?.id || '');
+        openBookingModal({
+          date: state.selectedDate,
+          startTime: findNextFreeStartTime(state.selectedDate, defaultStaffId, defaultStart),
+          staffId: defaultStaffId
+        });
       });
 
       document.querySelectorAll('.staff-filter-btn').forEach(btn => {
@@ -1336,10 +1352,11 @@
 
       document.querySelectorAll('.slot-cell').forEach(cell => {
         cell.addEventListener('click', () => {
+          const targetStaffId = state.selectedStaffId !== 'all' ? state.selectedStaffId : (state.db.staff[0]?.id || '');
           openBookingModal({
             date: state.selectedDate,
-            startTime: cell.dataset.slotTime,
-            staffId: state.selectedStaffId !== 'all' ? state.selectedStaffId : (state.db.staff[0]?.id || '')
+            startTime: findNextFreeStartTime(state.selectedDate, targetStaffId, cell.dataset.slotTime),
+            staffId: targetStaffId
           });
         });
       });
@@ -2771,7 +2788,13 @@
       });
 
       document.getElementById('header-new-booking-btn')?.addEventListener('click', () => {
-        openBookingModal({ date: state.selectedDate, startTime: `${String(state.db.workHours.startHour).padStart(2, '0')}:00` });
+        const defaultStart = `${String(state.db.workHours.startHour).padStart(2, '0')}:00`;
+        const defaultStaffId = state.selectedStaffId !== 'all' ? state.selectedStaffId : (state.db.staff[0]?.id || '');
+        openBookingModal({
+          date: state.selectedDate,
+          startTime: findNextFreeStartTime(state.selectedDate, defaultStaffId, defaultStart),
+          staffId: defaultStaffId
+        });
       });
 
       document.getElementById('close-booking-modal')?.addEventListener('click', closeBookingModal);
