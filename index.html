@@ -591,6 +591,15 @@
 
     const WHATS_NEW_ITEMS = [
       {
+        version: 'v1.5',
+        date: '2026',
+        title: 'Расчёт зарплат и автопополнение раздела «Что нового»',
+        items: [
+          'В блок «Основное» вкладки «Ещё» добавлен раздел «Расчёт зарплат» с настройкой процента от выручки, ставки за визит и оклада по каждому специалисту.',
+          'Установлено правило: каждое новое изменение и функция, добавленные по вашему запросу, сразу фиксируются в разделе «Что нового».'
+        ]
+      },
+      {
         version: 'v1.4',
         date: '2026',
         title: 'Категория «Другое»: разделы «Язык» и «Что нового»',
@@ -775,28 +784,33 @@
         workHours: createDefaultWorkHours(),
         currency: createDefaultCurrencyConfig(),
         staff: [],
-        categories: [],
-        services: [],
-        products: [],
-        stockOps: [],
-        clients: [],
-        bookings: [],
-        transactions: []
-      };
-    }
+      categories: [],
+      services: [],
+      products: [],
+      stockOps: [],
+      clients: [],
+      bookings: [],
+      transactions: [],
+      payrollRules: {}
+    };
+  }
 
-    function createDemoDatabase() {
-      const today = getLocalISODate();
-      return {
-        language: 'ru',
-        header: createDefaultHeaderConfig(),
-        workHours: createDefaultWorkHours(),
-        currency: createDefaultCurrencyConfig(),
-        staff: [
-          { id: 'st-1', name: 'Елена Морозова', role: 'Топ-мастер', color: '#2563eb' },
-          { id: 'st-2', name: 'Дмитрий Волков', role: 'Специалист', color: '#059669' }
-        ],
-        categories: [
+  function createDemoDatabase() {
+    const today = getLocalISODate();
+    return {
+      language: 'ru',
+      header: createDefaultHeaderConfig(),
+      workHours: createDefaultWorkHours(),
+      currency: createDefaultCurrencyConfig(),
+      staff: [
+        { id: 'st-1', name: 'Елена Морозова', role: 'Топ-мастер', color: '#2563eb' },
+        { id: 'st-2', name: 'Дмитрий Волков', role: 'Специалист', color: '#059669' }
+      ],
+      payrollRules: {
+        'st-1': { percent: 40, perVisit: 0, baseSalary: 0 },
+        'st-2': { percent: 35, perVisit: 0, baseSalary: 0 }
+      },
+      categories: [
           { id: 'cat-1', name: 'Базовые процедуры' },
           { id: 'cat-2', name: 'Комплексы' }
         ],
@@ -937,12 +951,13 @@
         products: Array.isArray(raw.products) ? raw.products : [],
         stockOps: Array.isArray(raw.stockOps) ? raw.stockOps : [],
         clients,
-        bookings,
-        transactions: Array.isArray(raw.transactions) ? raw.transactions : []
-      };
-    }
+      bookings,
+      transactions: Array.isArray(raw.transactions) ? raw.transactions : [],
+      payrollRules: (raw.payrollRules && typeof raw.payrollRules === 'object') ? raw.payrollRules : {}
+    };
+  }
 
-    function loadDatabase() {
+  function loadDatabase() {
       try {
         const rawStr = localStorage.getItem(STORAGE_KEY);
         if (!rawStr) {
@@ -974,12 +989,15 @@
       selectedStaffId: 'all',
       clientSearch: '',
       selectedCompany: '',
-      companyDateFrom: '',
-      companyDateTo: '',
-      bookingModalServiceIds: [],
-      bookingModalProductMap: {},
-      receiptBookingId: null
-    };
+    companyDateFrom: '',
+    companyDateTo: '',
+    payrollDateFrom: '',
+    payrollDateTo: '',
+    payrollFilterMode: 'all',
+    bookingModalServiceIds: [],
+    bookingModalProductMap: {},
+    receiptBookingId: null
+  };
 
     function t(key) {
       const lang = state.db.language || 'ru';
@@ -1652,23 +1670,10 @@
                   </div>
                   <span class="text-tg-hint text-lg">›</span>
                 </button>
-              </div>
-            </div>
-
-            <div class="space-y-1.5">
-              <div class="px-1 text-xs font-semibold text-tg-hint uppercase tracking-wider">Склад</div>
-              <div class="app-card rounded-2xl divide-y divide-black/10 dark:divide-white/10 overflow-hidden">
-                <button type="button" data-more-nav="stock" class="w-full px-4 py-3.5 text-left flex items-center justify-between hover:bg-black/5 dark:hover:bg-white/5 transition cursor-pointer">
+                <button type="button" data-more-nav="payroll" class="w-full px-4 py-3.5 text-left flex items-center justify-between hover:bg-black/5 dark:hover:bg-white/5 transition cursor-pointer">
                   <div>
-                    <div class="text-sm font-semibold">Товары и остатки</div>
-                    <div class="text-xs text-tg-hint">Каталог товаров, цены и текущие остатки на складе</div>
-                  </div>
-                  <span class="text-tg-hint text-lg">›</span>
-                </button>
-                <button type="button" data-more-nav="stock_ops" class="w-full px-4 py-3.5 text-left flex items-center justify-between hover:bg-black/5 dark:hover:bg-white/5 transition cursor-pointer">
-                  <div>
-                    <div class="text-sm font-semibold">Операции склада</div>
-                    <div class="text-xs text-tg-hint">Поставки, списания, продажи и история остатков</div>
+                    <div class="text-sm font-semibold">Расчёт зарплат</div>
+                    <div class="text-xs text-tg-hint">Настройка процента, ставки за визит и оклада по специалистам</div>
                   </div>
                   <span class="text-tg-hint text-lg">›</span>
                 </button>
@@ -2001,6 +2006,163 @@
                   <span class="text-sm font-bold">Итого к оплате за период:</span>
                   <span class="text-lg font-extrabold text-emerald-600 dark:text-emerald-400">${formatMoney(periodTotal)}</span>
                 </div>
+              </div>
+            `}
+          </section>
+        `;
+      } else if (scr === 'payroll') {
+        const defaultRange = getDefaultMonthRange(state.selectedDate);
+        if (!state.payrollDateFrom) state.payrollDateFrom = defaultRange.from;
+        if (!state.payrollDateTo) state.payrollDateTo = defaultRange.to;
+
+        const filteredBookings = state.db.bookings.filter(b => {
+          if (b.status === 'canceled') return false;
+          if (state.payrollFilterMode === 'paid' && !b.paid) return false;
+          if (state.payrollFilterMode === 'arrived' && b.status !== 'arrived') return false;
+          if (state.payrollDateFrom && b.date < state.payrollDateFrom) return false;
+          if (state.payrollDateTo && b.date > state.payrollDateTo) return false;
+          return true;
+        });
+
+        const rows = state.db.staff.map(st => {
+          const rule = state.db.payrollRules?.[st.id] || { percent: 0, perVisit: 0, baseSalary: 0 };
+          const pct = Math.max(0, Number(rule.percent) || 0);
+          const perVisit = Math.max(0, Number(rule.perVisit) || 0);
+          const baseSalary = Math.max(0, Number(rule.baseSalary) || 0);
+
+          const stBookings = filteredBookings.filter(b => b.staffId === st.id);
+          const visitsCount = stBookings.length;
+          const turnover = stBookings.reduce((sum, b) => sum + Number(b.price || 0), 0);
+          const percentPay = (turnover * pct) / 100;
+          const visitsPay = visitsCount * perVisit;
+          const totalPay = percentPay + visitsPay + baseSalary;
+
+          return {
+            staff: st,
+            pct,
+            perVisit,
+            baseSalary,
+            visitsCount,
+            turnover,
+            percentPay,
+            visitsPay,
+            totalPay
+          };
+        });
+
+        const grandTurnover = rows.reduce((s, r) => s + r.turnover, 0);
+        const grandPayroll = rows.reduce((s, r) => s + r.totalPay, 0);
+
+        main.innerHTML = `
+          <section class="space-y-4">
+            ${backHeader('Расчёт зарплат', 'root')}
+
+            <div class="app-card rounded-2xl p-4 space-y-3">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div class="min-w-0">
+                  <label class="block text-xs font-medium text-tg-hint mb-1">Период с</label>
+                  <input type="date" id="payroll-date-from" value="${escapeHtml(state.payrollDateFrom)}"
+                    class="w-full min-w-0 max-w-full rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
+                </div>
+                <div class="min-w-0">
+                  <label class="block text-xs font-medium text-tg-hint mb-1">Период по</label>
+                  <input type="date" id="payroll-date-to" value="${escapeHtml(state.payrollDateTo)}"
+                    class="w-full min-w-0 max-w-full rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap gap-1.5">
+                  <button type="button" data-payroll-mode="all"
+                    class="payroll-mode-btn px-3 py-1.5 rounded-xl text-xs font-semibold border cursor-pointer ${
+                      state.payrollFilterMode === 'all' ? 'bg-blue-600 text-white border-blue-600' : 'bg-tg-bg border-black/15 dark:border-white/15'
+                    }">
+                    Все активные записи
+                  </button>
+                  <button type="button" data-payroll-mode="arrived"
+                    class="payroll-mode-btn px-3 py-1.5 rounded-xl text-xs font-semibold border cursor-pointer ${
+                      state.payrollFilterMode === 'arrived' ? 'bg-blue-600 text-white border-blue-600' : 'bg-tg-bg border-black/15 dark:border-white/15'
+                    }">
+                    Только «Пришёл»
+                  </button>
+                  <button type="button" data-payroll-mode="paid"
+                    class="payroll-mode-btn px-3 py-1.5 rounded-xl text-xs font-semibold border cursor-pointer ${
+                      state.payrollFilterMode === 'paid' ? 'bg-blue-600 text-white border-blue-600' : 'bg-tg-bg border-black/15 dark:border-white/15'
+                    }">
+                    Только оплаченные
+                  </button>
+                </div>
+
+                <button type="button" id="payroll-current-month-btn"
+                  class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-blue-500/15 text-blue-600 dark:text-blue-400 hover:bg-blue-500/25 cursor-pointer">
+                  Текущий месяц
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div class="app-card rounded-2xl p-4">
+                <div class="text-xs text-tg-hint">Выручка специалистов за период</div>
+                <div class="text-lg font-bold mt-1">${formatMoney(grandTurnover)}</div>
+              </div>
+              <div class="app-card rounded-2xl p-4">
+                <div class="text-xs text-tg-hint">Итого к выплате по зарплатам</div>
+                <div class="text-lg font-bold text-emerald-600 dark:text-emerald-400 mt-1">${formatMoney(grandPayroll)}</div>
+              </div>
+            </div>
+
+            ${state.db.staff.length === 0 ? `
+              <div class="app-card rounded-2xl p-6 text-center text-xs text-tg-hint">
+                Сначала добавьте специалистов в разделе «Ещё → Настройки → Персонал».
+              </div>
+            ` : `
+              <div class="space-y-3">
+                ${rows.map(r => `
+                  <div class="app-card rounded-2xl p-4 space-y-3">
+                    <div class="flex items-start justify-between gap-3">
+                      <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="w-3 h-3 rounded-full shrink-0" style="background:${r.staff.color || '#2563eb'}"></span>
+                        <div class="min-w-0">
+                          <div class="text-sm font-bold truncate">${escapeHtml(r.staff.name)}</div>
+                          <div class="text-xs text-tg-hint">Визитов: <strong>${r.visitsCount}</strong> • Выручка: <strong>${formatMoney(r.turnover)}</strong></div>
+                        </div>
+                      </div>
+                      <div class="text-right shrink-0">
+                        <div class="text-[11px] text-tg-hint">К выплате</div>
+                        <div class="text-base font-extrabold text-emerald-600 dark:text-emerald-400">${formatMoney(r.totalPay)}</div>
+                      </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-black/10 dark:divide-white/10 text-xs">
+                      <div>
+                        <label class="block text-[11px] text-tg-hint mb-1">% от выручки</label>
+                        <input type="number" min="0" max="100" step="0.5" value="${r.pct}"
+                          data-payroll-staff="${r.staff.id}" data-payroll-field="percent"
+                          class="payroll-rule-input w-full rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
+                      </div>
+                      <div>
+                        <label class="block text-[11px] text-tg-hint mb-1">Ставка за визит</label>
+                        <input type="number" min="0" step="1" value="${r.perVisit}"
+                          data-payroll-staff="${r.staff.id}" data-payroll-field="perVisit"
+                          class="payroll-rule-input w-full rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
+                      </div>
+                      <div>
+                        <label class="block text-[11px] text-tg-hint mb-1">Оклад за период</label>
+                        <input type="number" min="0" step="1" value="${r.baseSalary}"
+                          data-payroll-staff="${r.staff.id}" data-payroll-field="baseSalary"
+                          class="payroll-rule-input w-full rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
+                      </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-tg-hint">
+                      <span>% (${r.pct}%): <strong>${formatMoney(r.percentPay)}</strong> • За визиты: <strong>${formatMoney(r.visitsPay)}</strong> • Оклад: <strong>${formatMoney(r.baseSalary)}</strong></span>
+                      <button type="button" data-save-payroll="${r.staff.id}"
+                        class="save-payroll-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-tg-button text-tg-buttonText hover:opacity-95 cursor-pointer">
+                        Сохранить правило
+                      </button>
+                    </div>
+                  </div>
+                `).join('')}
               </div>
             `}
           </section>
@@ -2368,15 +2530,21 @@
 
       document.getElementById('header-config-form')?.addEventListener('submit', (e) => {
         e.preventDefault();
-        const logoText = document.getElementById('cfg-header-logo').value.trim().slice(0, 3) || 'YC';
-        const title = document.getElementById('cfg-header-title').value.trim() || 'Ysmera CRM';
-        const subtitle = document.getElementById('cfg-header-subtitle').value.trim();
-        const showEnvBadge = Boolean(document.getElementById('cfg-header-badge').checked);
-        state.db.header = { logoText, title, subtitle, showEnvBadge };
+        const logoText = (document.getElementById('cfg-header-logo')?.value || 'YC').trim().slice(0, 3) || 'YC';
+        const title = (document.getElementById('cfg-header-title')?.value || 'Ysmera CRM').trim() || 'Ysmera CRM';
+        const subtitle = (document.getElementById('cfg-header-subtitle')?.value || '').trim();
+        const showEnvBadge = Boolean(document.getElementById('cfg-header-badge')?.checked);
+
+        state.db.header = {
+          logoText,
+          title,
+          subtitle,
+          showEnvBadge
+        };
         saveDatabase(state.db);
         renderHeaderBrand();
         TG.haptic('success');
-        showToast('Шапка обновлена');
+        showToast('Настройки шапки сохранены');
       });
 
       document.getElementById('load-demo-btn')?.addEventListener('click', () => {
@@ -2549,6 +2717,50 @@
         state.companyDateTo = '';
         TG.haptic();
         renderMoreTab();
+      });
+
+      document.getElementById('payroll-date-from')?.addEventListener('change', (e) => {
+        state.payrollDateFrom = e.target.value;
+        renderMoreTab();
+      });
+
+      document.getElementById('payroll-date-to')?.addEventListener('change', (e) => {
+        state.payrollDateTo = e.target.value;
+        renderMoreTab();
+      });
+
+      document.querySelectorAll('.payroll-mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.payrollFilterMode = btn.dataset.payrollMode;
+          TG.haptic();
+          renderMoreTab();
+        });
+      });
+
+      document.getElementById('payroll-current-month-btn')?.addEventListener('click', () => {
+        const range = getDefaultMonthRange(state.selectedDate);
+        state.payrollDateFrom = range.from;
+        state.payrollDateTo = range.to;
+        TG.haptic();
+        renderMoreTab();
+      });
+
+      document.querySelectorAll('.save-payroll-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const staffId = btn.dataset.savePayroll;
+          const inputs = document.querySelectorAll(`.payroll-rule-input[data-payroll-staff="${staffId}"]`);
+          const nextRule = { percent: 0, perVisit: 0, baseSalary: 0 };
+          inputs.forEach(inp => {
+            const field = inp.dataset.payrollField;
+            nextRule[field] = Math.max(0, Number(inp.value) || 0);
+          });
+          state.db.payrollRules = state.db.payrollRules || {};
+          state.db.payrollRules[staffId] = nextRule;
+          saveDatabase(state.db);
+          TG.haptic('success');
+          showToast('Правило расчёта сохранено');
+          renderMoreTab();
+        });
       });
 
       document.getElementById('add-product-form')?.addEventListener('submit', (e) => {
