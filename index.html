@@ -459,6 +459,29 @@
           </div>
         </div>
 
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[11px] text-tg-hint mb-1">Instagram (необязательно)</label>
+            <input type="text" id="client-instagram" placeholder="@ник"
+              class="w-full rounded-xl px-3 py-2 text-xs bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-tg-hint mb-1">Telegram (необязательно)</label>
+            <input type="text" id="client-telegram" placeholder="@ник"
+              class="w-full rounded-xl px-3 py-2 text-xs bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-tg-hint mb-1">WhatsApp (необязательно)</label>
+            <input type="text" id="client-whatsapp" placeholder="Номер телефона"
+              class="w-full rounded-xl px-3 py-2 text-xs bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-tg-hint mb-1">Viber (необязательно)</label>
+            <input type="text" id="client-viber" placeholder="Номер телефона"
+              class="w-full rounded-xl px-3 py-2 text-xs bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
+          </div>
+        </div>
+
         <div>
           <label class="block text-xs font-medium text-tg-hint mb-1">Тег / статус клиента (необязательно)</label>
           <input type="text" id="client-tag" placeholder="Постоянный клиент, VIP и т.д."
@@ -2093,8 +2116,8 @@
         const title = document.getElementById('srv-title').value.trim();
         const durMins = parseDurationHM(document.getElementById('srv-duration-hm').value);
         const price = Math.max(0, Number(document.getElementById('srv-price').value) || 0);
-        if (!title || !durMins) {
-          showToast('Проверьте название и длительность (например, 01:00 или 60)');
+        if (!title || durMins === null) {
+          showToast('Проверьте название и длительность (например, 01:00, 00:01 или 15)');
           return;
         }
 
@@ -2874,11 +2897,11 @@
 
         if (!clientId) {
           clientId = '__guest__';
-        const title = document.getElementById('srv-title').value.trim();
-        const durMins = parseDurationHM(document.getElementById('srv-duration-hm').value);
-        const price = Math.max(0, Number(document.getElementById('srv-price').value) || 0);
-        if (!title || durMins === null) {
-          showToast('Проверьте название и длительность (например, 01:00, 00:01 или 15)');
+        }
+
+        const staffId = document.getElementById('booking-staff-select').value;
+        if (!staffId) {
+          showToast('Добавьте специалиста в разделе «Ещё → Настройки → Персонал»');
           return;
         }
 
