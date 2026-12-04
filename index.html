@@ -2608,7 +2608,7 @@
 
       const payAmountInput = document.getElementById('booking-payment-amount');
       payAmountInput.value = initial.price ?? calculateCatalogPrice(state.bookingModalServiceIds, state.bookingModalProductMap);
-      payAmountInput.dataset.manualEdited = isEdit ? '1' : '';
+      payAmountInput.dataset.manualEdited = '';
 
       document.getElementById('booking-payment-method').value = initial.paymentMethod || 'Наличные';
       document.getElementById('booking-paid-badge').classList.toggle('hidden', !initial.paid);
@@ -2917,7 +2917,9 @@
         const notes = document.getElementById('booking-notes').value.trim();
         const paid = !document.getElementById('booking-paid-badge').classList.contains('hidden');
         const paymentMethod = document.getElementById('booking-payment-method').value || 'Наличные';
-        const price = Number(document.getElementById('booking-payment-amount').value || calculateCatalogPrice(state.bookingModalServiceIds, state.bookingModalProductMap));
+        const payInputEl = document.getElementById('booking-payment-amount');
+        const catalogSum = calculateCatalogPrice(state.bookingModalServiceIds, state.bookingModalProductMap);
+        const price = payInputEl.dataset.manualEdited ? Number(payInputEl.value || 0) : catalogSum;
 
         const productItems = Object.entries(state.bookingModalProductMap)
           .filter(([, q]) => Number(q) > 0)
