@@ -756,7 +756,7 @@
         ? raw.services.map(s => ({
             ...s,
             category: String(s.category || 'Без категории').trim() || 'Без категории',
-            duration: Math.max(5, Number(s.duration) || 30),
+            duration: Math.max(0, Number(s.duration) || 0),
             price: Math.max(0, Number(s.price) || 0)
           }))
         : [];
@@ -805,7 +805,7 @@
               ...b,
               serviceIds,
               productItems,
-              duration: Math.max(5, Number(b.duration) || 30),
+              duration: Math.max(0, Number(b.duration) || 0),
               price: Math.max(0, Number(b.price) || 0),
               paid: Boolean(b.paid),
               paymentMethod: b.paymentMethod || 'Наличные'
@@ -969,7 +969,7 @@
     }
 
     function formatDurationHM(mins) {
-      const total = Math.max(5, Number(mins) || 0);
+      const total = Math.max(0, Number(mins) || 0);
       const h = Math.floor(total / 60);
       const m = total % 60;
       return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
@@ -979,18 +979,16 @@
       const raw = String(hmStr || '').trim().replace(',', '.');
       if (!raw) return null;
 
-      const hmMatch = raw.match(/^(\d{1,2})\s*:\s*(\d{1,2})$/);
+      const hmMatch = raw.match(/^(\d{1,3})\s*:\s*(\d{1,2})$/);
       if (hmMatch) {
         const hours = Number(hmMatch[1]);
         const mins = Number(hmMatch[2]);
         if (mins > 59) return null;
-        const total = hours * 60 + mins;
-        return total >= 5 ? total : null;
+        return hours * 60 + mins;
       }
 
-      if (/^\d{1,4}$/.test(raw)) {
-        const mins = Number(raw);
-        return mins >= 5 ? mins : null;
+      if (/^\d{1,5}$/.test(raw)) {
+        return Number(raw);
       }
 
       return null;
@@ -2364,7 +2362,7 @@
         prdSummary.textContent = prodCount > 0 ? `Товаров: ${prodCount} шт.` : 'Не выбраны';
       }
 
-      if (durInput && (forceDurationFromServices || !durInput.dataset.manualEdited) && srvMins > 0) {
+      if (durInput && (forceDurationFromServices || !durInput.dataset.manualEdited) && state.bookingModalServiceIds.length > 0) {
         durInput.value = formatDurationHM(srvMins);
       }
 
@@ -2876,19 +2874,19 @@
 
         if (!clientId) {
           clientId = '__guest__';
-        }
-
-        const staffId = document.getElementById('booking-staff-select').value;
-        if (!staffId) {
-          showToast('Добавьте специалиста в настройках');
+        const title = document.getElementById('srv-title').value.trim();
+        const durMins = parseDurationHM(document.getElementById('srv-duration-hm').value);
+        const price = Math.max(0, Number(document.getElementById('srv-price').value) || 0);
+        if (!title || durMins === null) {
+          showToast('Проверьте название и длительность (например, 01:00, 00:01 или 15)');
           return;
         }
 
         const date = document.getElementById('booking-date').value;
         const startTime = document.getElementById('booking-start-time').value;
         const duration = parseDurationHM(document.getElementById('booking-duration-hm').value);
-        if (!duration) {
-          showToast('Введите длительность в формате ЧЧ:ММ');
+        if (duration === null) {
+          showToast('Введите длительность в формате ЧЧ:ММ или в минутах');
           return;
         }
 
