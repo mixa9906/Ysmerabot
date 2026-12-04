@@ -204,15 +204,17 @@
       <form id="booking-form" class="space-y-3.5">
         <input type="hidden" id="booking-id" />
 
-        <div>
-          <label class="block text-xs font-medium text-tg-hint mb-1">Клиент</label>
-          <div class="flex gap-2">
-            <select id="booking-client-select" class="flex-1 rounded-xl px-3 py-2.5 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none focus:ring-2 focus:ring-blue-500">
-            </select>
-            <button type="button" id="quick-add-client-btn" class="px-3 py-2.5 rounded-xl text-xs font-semibold bg-blue-500/15 text-blue-600 dark:text-blue-400 hover:bg-blue-500/25 transition shrink-0 cursor-pointer">
-              + Новый
+        <div class="space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <label class="block text-xs font-medium text-tg-hint">Клиент</label>
+            <button type="button" id="quick-add-client-btn" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-blue-500/15 text-blue-600 dark:text-blue-400 hover:bg-blue-500/25 transition shrink-0 cursor-pointer">
+              + Новый клиент
             </button>
           </div>
+          <input type="search" id="booking-client-search" placeholder="Поиск клиента по имени, номеру или компании..."
+            class="w-full min-w-0 rounded-xl px-3 py-2 text-xs bg-tg-bg border border-black/15 dark:border-white/15 outline-none focus:ring-2 focus:ring-blue-500" />
+          <select id="booking-client-select" class="w-full min-w-0 rounded-xl px-3 py-2.5 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none focus:ring-2 focus:ring-blue-500">
+          </select>
         </div>
 
         <!-- Быстрая панель связи с клиентом -->
@@ -1715,7 +1717,7 @@
               <div class="app-card rounded-2xl p-4 space-y-3">
                 <div>
                   <label class="block text-xs font-medium text-tg-hint mb-1">Выберите компанию</label>
-                  <select id="company-select" class="w-full rounded-xl px-3 py-2.5 text-sm font-semibold bg-tg-bg border border-black/15 dark:border-white/15 outline-none">
+                  <select id="company-select" class="w-full min-w-0 rounded-xl px-3 py-2.5 text-sm font-semibold bg-tg-bg border border-black/15 dark:border-white/15 outline-none">
                     ${companies.map(comp => {
                       const countClients = state.db.clients.filter(c => String(c.company || '').trim() === comp).length;
                       return `<option value="${escapeHtml(comp)}" ${state.selectedCompany === comp ? 'selected' : ''}>${escapeHtml(comp)} (${countClients} кли.)</option>`;
@@ -1724,15 +1726,15 @@
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <div>
+                  <div class="min-w-0">
                     <label class="block text-xs font-medium text-tg-hint mb-1">Период с</label>
                     <input type="date" id="company-date-from" value="${escapeHtml(state.companyDateFrom)}"
-                      class="w-full rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
+                      class="w-full min-w-0 max-w-full rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
                   </div>
-                  <div>
+                  <div class="min-w-0">
                     <label class="block text-xs font-medium text-tg-hint mb-1">Период по</label>
                     <input type="date" id="company-date-to" value="${escapeHtml(state.companyDateTo)}"
-                      class="w-full rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
+                      class="w-full min-w-0 max-w-full rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
                   </div>
                 </div>
 
@@ -1804,6 +1806,206 @@
                 </div>
               </div>
             `}
+          </section>
+        `;
+      } else if (scr === 'report') {
+        const dayBookings = state.db.bookings
+          .filter(b => b.date === state.selectedDate)
+          .sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime));
+        const activeBookings = dayBookings.filter(b => b.status !== 'canceled');
+        const paidBookings = activeBookings.filter(b => b.paid);
+        const totalExpected = activeBookings.reduce((s, b) => s + Number(b.price || 0), 0);
+        const totalPaid = paidBookings.reduce((s, b) => s + Number(b.price || 0), 0);
+
+        main.innerHTML = `
+          <section class="space-y-4">
+            ${backHeader('Отчёт за день', 'root')}
+
+            <div class="app-card rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <div class="text-xs text-tg-hint">Дата отчёта</div>
+                <div class="text-sm font-bold capitalize">${formatReadableDate(state.selectedDate)}</div>
+              </div>
+              <input type="date" id="report-date-input" value="${escapeHtml(state.selectedDate)}"
+                class="w-full sm:w-auto min-w-0 rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div class="app-card rounded-2xl p-4">
+                <div class="text-xs text-tg-hint">Активных визитов</div>
+                <div class="text-lg font-bold mt-1">${activeBookings.length}</div>
+              </div>
+              <div class="app-card rounded-2xl p-4">
+                <div class="text-xs text-tg-hint">Оплачено</div>
+                <div class="text-lg font-bold text-emerald-600 dark:text-emerald-400 mt-1">${formatMoney(totalPaid)}</div>
+              </div>
+              <div class="app-card rounded-2xl p-4">
+                <div class="text-xs text-tg-hint">Всего по записям</div>
+                <div class="text-lg font-bold mt-1">${formatMoney(totalExpected)}</div>
+              </div>
+            </div>
+
+            <div class="space-y-2">
+              <div class="px-1 text-xs font-semibold text-tg-hint">Детализация визитов (${dayBookings.length})</div>
+              ${dayBookings.length === 0
+                ? `<div class="app-card rounded-2xl p-6 text-center text-xs text-tg-hint">За выбранную дату записей нет</div>`
+                : dayBookings.map(bk => {
+                    const cl = getClientById(bk.clientId);
+                    const st = getStaffById(bk.staffId);
+                    const meta = STATUS_META[bk.status] || STATUS_META.confirmed;
+                    const srvText = getBookingServicesLabel(bk);
+                    const prdText = getBookingProductsLabel(bk);
+                    return `
+                      <div class="app-card rounded-2xl p-3.5 flex items-start justify-between gap-3">
+                        <div class="min-w-0 space-y-0.5">
+                          <div class="flex items-center gap-2 flex-wrap">
+                            <span class="text-xs font-bold">${escapeHtml(bk.startTime)}</span>
+                            <span class="text-xs font-bold truncate">${escapeHtml(cl.name)}</span>
+                            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full border ${meta.badgeClass}">
+                              ${bk.paid ? 'Оплачено' : meta.label}
+                            </span>
+                          </div>
+                          <div class="text-xs font-medium">${escapeHtml(srvText)}${prdText ? ` • ${escapeHtml(prdText)}` : ''}</div>
+                          <div class="text-[11px] text-tg-hint">${escapeHtml(st.name)}${bk.notes ? ` • ${escapeHtml(bk.notes)}` : ''}</div>
+                        </div>
+                        <div class="text-sm font-bold shrink-0">${formatMoney(bk.price)}</div>
+                      </div>
+                    `;
+                  }).join('')
+              }
+            </div>
+          </section>
+        `;
+      } else if (scr === 'services') {
+        const categories = state.db.categories || [];
+        main.innerHTML = `
+          <section class="space-y-4">
+            ${backHeader('Услуги и категории', 'settings')}
+
+            <form id="add-category-form" class="app-card rounded-2xl p-4 space-y-3">
+              <div class="text-sm font-bold">Новая категория</div>
+              <div class="flex gap-2">
+                <input type="text" id="cat-name-input" required placeholder="Название категории (например, Мойка)"
+                  class="flex-1 min-w-0 rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
+                <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-tg-button text-tg-buttonText shrink-0 cursor-pointer">
+                  Создать
+                </button>
+              </div>
+              ${categories.length > 0 ? `
+                <div class="flex flex-wrap gap-1.5 pt-1">
+                  ${categories.map(c => `
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-tg-bg border border-black/10 dark:border-white/10">
+                      <span>${escapeHtml(c.name)}</span>
+                      <button type="button" data-del-category="${escapeHtml(c.name)}" class="del-category-btn text-rose-500 font-bold cursor-pointer">×</button>
+                    </span>
+                  `).join('')}
+                </div>
+              ` : ''}
+            </form>
+
+            <form id="add-service-form" class="app-card rounded-2xl p-4 space-y-3">
+              <div class="text-sm font-bold">Новая услуга</div>
+              <div>
+                <label class="block text-xs text-tg-hint mb-1">Категория услуги</label>
+                <select id="srv-category-select" class="w-full rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none">
+                  ${categories.map(c => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}</option>`).join('')}
+                  <option value="__new__">+ Новая категория...</option>
+                </select>
+              </div>
+              <div id="srv-custom-category-wrap" class="${categories.length > 0 ? 'hidden' : ''}">
+                <input type="text" id="srv-category" placeholder="Название новой категории"
+                  class="w-full rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs text-tg-hint mb-1">Название услуги</label>
+                <input type="text" id="srv-title" required placeholder="Например, Комплекс"
+                  class="w-full rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-xs text-tg-hint mb-1">Длительность (ЧЧ:ММ или мин)</label>
+                  <input type="text" id="srv-duration-hm" required value="01:00" placeholder="01:00"
+                    class="w-full rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
+                </div>
+                <div>
+                  <label class="block text-xs text-tg-hint mb-1">Стоимость</label>
+                  <input type="number" id="srv-price" required min="0" step="0.01" placeholder="500"
+                    class="w-full rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
+                </div>
+              </div>
+              <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-tg-button text-tg-buttonText cursor-pointer">
+                Добавить услугу
+              </button>
+            </form>
+
+            <div class="space-y-2">
+              ${state.db.services.length === 0
+                ? `<div class="app-card rounded-2xl p-6 text-center text-xs text-tg-hint">Услуг пока нет</div>`
+                : state.db.services.map(s => `
+                  <div class="app-card rounded-2xl p-3.5 space-y-2">
+                    <div class="flex items-start justify-between gap-2">
+                      <div>
+                        <div class="text-sm font-bold">${escapeHtml(s.title)}</div>
+                        <div class="text-xs text-tg-hint">${formatDurationHM(s.duration)} • ${formatMoney(s.price)}</div>
+                      </div>
+                      <button type="button" data-del-service="${s.id}" class="del-service-btn px-3 py-1.5 rounded-xl text-xs font-semibold text-rose-600 bg-rose-500/10 hover:bg-rose-500/20 cursor-pointer">
+                        Удалить
+                      </button>
+                    </div>
+                    <div class="flex items-center gap-2 text-xs">
+                      <span class="text-tg-hint">Категория:</span>
+                      <select data-reassign-service="${s.id}" class="reassign-service-select rounded-lg px-2 py-1 bg-tg-bg border border-black/15 dark:border-white/15 outline-none">
+                        ${Array.from(new Set([...categories.map(c => c.name), s.category || 'Без категории', 'Без категории'])).map(cname =>
+                          `<option value="${escapeHtml(cname)}" ${s.category === cname ? 'selected' : ''}>${escapeHtml(cname)}</option>`
+                        ).join('')}
+                      </select>
+                    </div>
+                  </div>
+                `).join('')
+              }
+            </div>
+          </section>
+        `;
+      } else if (scr === 'staff') {
+        main.innerHTML = `
+          <section class="space-y-4">
+            ${backHeader('Персонал / специалисты', 'settings')}
+
+            <form id="add-staff-form" class="app-card rounded-2xl p-4 space-y-3">
+              <div class="text-sm font-bold">Новый специалист</div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <input type="text" id="st-name" required placeholder="Имя специалиста"
+                  class="rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
+                <input type="text" id="st-role" placeholder="Должность / роль"
+                  class="rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none" />
+                <select id="st-color" class="rounded-xl px-3 py-2 text-sm bg-tg-bg border border-black/15 dark:border-white/15 outline-none">
+                  ${STAFF_COLORS.map((c, idx) => `<option value="${c}">Цвет #${idx + 1}</option>`).join('')}
+                </select>
+              </div>
+              <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-tg-button text-tg-buttonText cursor-pointer">
+                Добавить специалиста
+              </button>
+            </form>
+
+            <div class="space-y-2">
+              ${state.db.staff.length === 0
+                ? `<div class="app-card rounded-2xl p-6 text-center text-xs text-tg-hint">Специалистов пока нет</div>`
+                : state.db.staff.map(st => `
+                  <div class="app-card rounded-2xl p-3.5 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-2.5">
+                      <span class="w-3 h-3 rounded-full shrink-0" style="background:${st.color || '#2563eb'}"></span>
+                      <div>
+                        <div class="text-sm font-bold">${escapeHtml(st.name)}</div>
+                        <div class="text-xs text-tg-hint">${escapeHtml(st.role || 'Специалист')}</div>
+                      </div>
+                    </div>
+                    <button type="button" data-del-staff="${st.id}" class="del-staff-btn px-3 py-1.5 rounded-xl text-xs font-semibold text-rose-600 bg-rose-500/10 hover:bg-rose-500/20 cursor-pointer">
+                      Удалить
+                    </button>
+                  </div>
+                `).join('')
+              }
+            </div>
           </section>
         `;
       } else if (scr === 'cash' || scr === 'ops') {
@@ -2315,13 +2517,14 @@
                 </svg>
                 <span>Копировать</span>
               </button>
-              <a href="tel:${escapeHtml(dialPhone)}"
-                class="inline-flex items-center justify-center w-9 h-8 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 transition shadow-xs"
+              <button type="button" id="call-booking-phone-btn" data-dial-phone="${escapeHtml(dialPhone)}"
+                class="inline-flex items-center justify-center gap-1 px-2.5 h-8 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 transition shadow-xs cursor-pointer"
                 title="Позвонить клиенту">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 002.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 01-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 00-1.091-.852H4.5A2.25 2.25 0 002.25 4.5v2.25z" />
                 </svg>
-              </a>
+                <span class="text-xs font-semibold">Вызов</span>
+              </button>
             </div>
           </div>
         ` : ''}
@@ -2340,6 +2543,73 @@
       document.getElementById('copy-booking-phone-btn')?.addEventListener('click', () => {
         copyToClipboard(phone, `Номер ${phone} скопирован`);
       });
+
+      document.getElementById('call-booking-phone-btn')?.addEventListener('click', () => {
+        if (!dialPhone) {
+          showToast('Некорректный номер для звонка');
+          return;
+        }
+        TG.haptic('light');
+        const telUrl = `tel:${dialPhone}`;
+        try {
+          const link = document.createElement('a');
+          link.href = telUrl;
+          link.style.display = 'none';
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+        } catch (_) {}
+        try {
+          window.location.href = telUrl;
+        } catch (_) {}
+      });
+    }
+
+    function populateBookingClientSelect(selectedClientId = '__guest__', filterQuery = '') {
+      const clientSelect = document.getElementById('booking-client-select');
+      if (!clientSelect) return;
+
+      const q = String(filterQuery || '').trim().toLowerCase();
+      const filteredClients = state.db.clients.filter(c => {
+        if (!q) return true;
+        return (
+          String(c.name || '').toLowerCase().includes(q) ||
+          String(c.phone || '').toLowerCase().includes(q) ||
+          String(c.company || '').toLowerCase().includes(q) ||
+          String(c.instagram || '').toLowerCase().includes(q) ||
+          String(c.telegram || '').toLowerCase().includes(q)
+        );
+      });
+
+      const options = [];
+      if (!q || 'гость'.includes(q)) {
+        options.push(`<option value="__guest__">Гость (без контакта)</option>`);
+      }
+
+      filteredClients.forEach(c => {
+        const cName = String(c.name || '').trim() || 'Гость';
+        const cComp = String(c.company || '').trim();
+        const cPhone = String(c.phone || '').trim();
+        const cSocial = c.instagram || c.telegram || c.whatsapp || c.viber || '';
+        const metaParts = [cComp, cPhone || cSocial || 'без контакта'].filter(Boolean);
+        options.push(`<option value="${c.id}">${escapeHtml(cName)} (${escapeHtml(metaParts.join(' • '))})</option>`);
+      });
+
+      if (options.length === 0) {
+        options.push(`<option value="__guest__">Ничего не найдено — выберите или создайте нового</option>`);
+      }
+
+      clientSelect.innerHTML = options.join('');
+
+      if (selectedClientId && Array.from(clientSelect.options).some(opt => opt.value === selectedClientId)) {
+        clientSelect.value = selectedClientId;
+      } else if (q && filteredClients.length > 0) {
+        clientSelect.value = filteredClients[0].id;
+      } else {
+        clientSelect.value = clientSelect.options[0]?.value || '__guest__';
+      }
+
+      renderBookingClientContactBar();
     }
 
     function setBookingStatusUI(status) {
@@ -2553,20 +2823,9 @@
       document.getElementById('booking-id').value = initial.id || '';
       document.getElementById('delete-booking-btn').classList.toggle('hidden', !isEdit);
 
-      const clientSelect = document.getElementById('booking-client-select');
-      const clientOptions = [
-        `<option value="__guest__">Гость (без контакта)</option>`,
-        ...state.db.clients.map(c => {
-          const cName = String(c.name || '').trim() || 'Гость';
-          const cComp = String(c.company || '').trim();
-          const cPhone = String(c.phone || '').trim();
-          const cSocial = c.instagram || c.telegram || c.whatsapp || c.viber || '';
-          const metaParts = [cComp, cPhone || cSocial || 'без контакта'].filter(Boolean);
-          return `<option value="${c.id}">${escapeHtml(cName)} (${escapeHtml(metaParts.join(' • '))})</option>`;
-        })
-      ];
-      clientSelect.innerHTML = clientOptions.join('');
-      clientSelect.value = initial.clientId || '__guest__';
+      const searchInput = document.getElementById('booking-client-search');
+      if (searchInput) searchInput.value = '';
+      populateBookingClientSelect(initial.clientId || '__guest__', '');
 
       syncCompaniesDatalist();
       document.getElementById('quick-client-fields').classList.add('hidden');
@@ -2577,8 +2836,6 @@
       document.getElementById('quick-client-telegram').value = '';
       document.getElementById('quick-client-whatsapp').value = '';
       document.getElementById('quick-client-viber').value = '';
-
-      renderBookingClientContactBar();
 
       const staffSelect = document.getElementById('booking-staff-select');
       staffSelect.innerHTML = state.db.staff.length === 0
@@ -2782,6 +3039,11 @@
 
       document.getElementById('close-booking-modal')?.addEventListener('click', closeBookingModal);
       document.getElementById('cancel-booking-btn')?.addEventListener('click', closeBookingModal);
+
+      document.getElementById('booking-client-search')?.addEventListener('input', (e) => {
+        const currentVal = document.getElementById('booking-client-select')?.value || '__guest__';
+        populateBookingClientSelect(currentVal, e.target.value);
+      });
 
       document.getElementById('booking-client-select')?.addEventListener('change', () => {
         renderBookingClientContactBar();
